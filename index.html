@@ -1,0 +1,1218 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aesthetic Lab — AI 关键词生成器</title>
+<style>
+  /* ========== RESET & BASE ========== */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg-deep: #0a0a0f;
+    --bg-card: rgba(18, 18, 28, 0.75);
+    --bg-elevated: rgba(26, 26, 40, 0.85);
+    --text-primary: #e8e8f0;
+    --text-secondary: #8888a0;
+    --text-muted: #555568;
+    --border-color: rgba(255,255,255,0.06);
+    --border-hover: rgba(255,255,255,0.12);
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-xl: 20px;
+    --radius-2xl: 28px;
+    --shadow-glow: 0 8px 40px rgba(0,0,0,0.5), 0 0 80px rgba(120,80,220,0.06);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    color: var(--text-primary);
+    background: var(--bg-deep);
+  }
+
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(99, 66, 230, 0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 85% 90%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
+      radial-gradient(ellipse 50% 40% at 50% 50%, rgba(249, 115, 22, 0.04) 0%, transparent 50%);
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* Background texture */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 64px 64px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1280px; margin: 0 auto; padding: 48px 32px 96px; position: relative; z-index: 1; }
+
+  /* ========== HEADER ========== */
+  .header { text-align: center; margin-bottom: 56px; }
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 16px; border-radius: 100px;
+    background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(139, 92, 246, 0.2);
+    color: #a78bfa; font-size: 13px; font-weight: 500;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    font-size: clamp(32px, 5vw, 52px); font-weight: 700;
+    letter-spacing: -1.2px; line-height: 1.15;
+    background: linear-gradient(135deg, #e8e8f0 30%, #a78bfa, #06b6d4, #f97316);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 16px;
+  }
+  .header p { color: var(--text-secondary); font-size: 17px; max-width: 560px; margin: 0 auto; }
+
+  /* ========== MODULE GRID ========== */
+  .section-title {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text-muted); margin-bottom: 22px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border-color), transparent);
+  }
+  .modules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin-bottom: 48px; }
+
+  .module-card {
+    cursor: pointer; position: relative;
+    background: var(--bg-card); border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl); padding: 28px 20px;
+    backdrop-filter: blur(20px); transition: all 0.35s cubic-bezier(.16,1,.3,1);
+    text-align: center; user-select: none;
+  }
+  .module-card:hover { transform: translateY(-3px); border-color: var(--border-hover); box-shadow: var(--shadow-glow); }
+  .module-card.active { border-color: var(--mc); box-shadow: 0 0 36px color-mix(in srgb, var(--mc) 25%, transparent); }
+  .module-card.active .mod-icon-wrap { background: color-mix(in srgb, var(--mc) 15%, transparent); }
+  .mod-icon-wrap {
+    width: 56px; height: 56px; border-radius: 16px; display: inline-flex;
+    align-items: center; justify-content: center;
+    font-size: 26px; margin-bottom: 14px;
+    background: var(--bg-elevated); border: 1px solid var(--border-color);
+    transition: all 0.35s ease;
+  }
+  .mc { --mc: #8b5cf6; } .md { --mc: #f97316; } .mp { --mc: #3b82f6; }
+  .mt { --mc: #06b6d4; } .ml { --mc: #eab308; } .ms { --mc: #22c55e; }
+  .module-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .module-card .sub { font-size: 12px; color: var(--text-muted); }
+  .check-indicator {
+    position: absolute; top: 12px; right: 12px; width: 22px; height: 22px;
+    border-radius: 50%; border: 2px solid var(--border-color);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; opacity: 0; transform: scale(0.7); transition: all 0.25s ease;
+  }
+  .module-card.active .check-indicator { opacity: 1; transform: scale(1); background: var(--mc); border-color: var(--mc); color: white; }
+
+  /* ========== OPTIONS PANEL ========== */
+  .options-panel {
+    display: none;
+    opacity: 0; margin-top: 28px;
+    animation: fadeSlideIn 0.4s ease forwards;
+  }
+  @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .options-panel.open { display: block; }
+
+  .panel-inner {
+    background: var(--bg-card); border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl); padding: 32px; backdrop-filter: blur(20px);
+    max-height: 70vh; overflow-y: auto;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px;
+  }
+  .panel-header h4 {
+    font-size: 19px; font-weight: 600;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .close-btn {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--bg-elevated); border: 1px solid var(--border-color);
+    color: var(--text-secondary); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s ease; flex-shrink: 0;
+  }
+  .close-btn:hover { background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3); }
+
+  /* ========== STYLE CARDS ========== */
+  .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .style-card {
+    cursor: pointer; position: relative;
+    background: var(--bg-elevated); border: 1px solid var(--border-color);
+    border-radius: var(--radius-md); overflow: hidden; transition: all 0.3s ease;
+    user-select: none;
+  }
+  .style-card:hover { transform: translateY(-2px); border-color: var(--border-hover); box-shadow: 0 8px 28px rgba(0,0,0,0.35); }
+  .style-card.selected { border-color: var(--sc); box-shadow: 0 0 24px color-mix(in srgb, var(--sc) 20%, transparent); }
+
+  .card-thumb {
+    aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .card-thumb .thumb-placeholder {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  }
+  .thumb-placeholder span { font-size: 32px; filter: grayscale(0.3); }
+
+  .card-info-btn {
+    position: absolute; top: 8px; right: 8px; z-index: 2;
+    width: 28px; height: 28px; border-radius: 8px;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.7); font-size: 13px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .card-info-btn:hover { background: rgba(0,0,0,0.75); color: white; }
+
+  .card-check {
+    position: absolute; top: 8px; left: 8px; z-index: 2;
+    width: 24px; height: 24px; border-radius: 7px;
+    background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: white; opacity: 0; transform: scale(0.6);
+    transition: all 0.25s ease;
+  }
+  .style-card.selected .card-check { opacity: 1; transform: scale(1); background: var(--sc); border-color: var(--sc); }
+
+  .card-body { padding: 14px 16px 16px; }
+  .card-body h5 { font-size: 14px; font-weight: 600; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-body p { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ========== SELECTED TAGS BAR ========== */
+  .tags-bar {
+    margin-top: 44px; min-height: 54px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 18px 22px; background: var(--bg-card); border: 1px dashed var(--border-color);
+    border-radius: var(--radius-lg, 16px);
+  }
+  .tags-bar:empty { display: none; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 500;
+    background: var(--tg-bg); border: 1px solid var(--tg-border); color: var(--tg-color);
+    transition: all 0.2s ease;
+  }
+  .tag .tag-remove {
+    cursor: pointer; font-size: 14px; opacity: 0.5; line-height: 1;
+    transition: opacity 0.15s;
+  }
+  .tag .tag-remove:hover { opacity: 1; }
+
+  /* ========== OUTPUT SECTION ========== */
+  .output-section { margin-top: 44px; }
+  .output-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;
+  }
+  .output-header h4 {
+    font-size: 17px; font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .char-count { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .prompt-editor {
+    width: 100%; min-height: 140px;
+    background: var(--bg-elevated); border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl); padding: 20px 24px;
+    color: var(--text-primary); font-size: 14.5px; line-height: 1.75;
+    resize: vertical; outline: none; font-family: inherit;
+    transition: border-color 0.25s;
+  }
+  .prompt-editor:focus { border-color: rgba(139,92,246,0.4); box-shadow: 0 0 0 3px rgba(139,92,246,0.08); }
+  .prompt-editor::placeholder { color: var(--text-muted); }
+
+  /* Reference images upload area */
+  .ref-images-area {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 16px; padding: 16px 20px;
+    background: rgba(0,0,0,0.2); border: 1px dashed var(--border-color);
+    border-radius: var(--radius-md);
+  }
+  .ref-label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; font-weight: 500; }
+  .ref-upload-slot {
+    width: 64px; height: 64px; border-radius: 12px;
+    background: var(--bg-card); border: 1.5px dashed var(--border-hover);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.2s ease; color: var(--text-muted);
+    font-size: 20px; font-size: 11px; gap: 2px;
+  }
+  .ref-upload-slot:hover { border-color: #8b5cf6; color: #a78bfa; background: rgba(139,92,246,0.06); }
+  .ref-upload-slot span { font-size: 20px; }
+  .ref-preview {
+    position: relative; width: 64px; height: 64px; border-radius: 12px; overflow: hidden;
+    border: 1.5px solid var(--border-hover);
+  }
+  .ref-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .ref-preview .ref-del {
+    position: absolute; top: 3px; right: 3px; z-index: 2;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(220,38,38,0.85); color: white; font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  }
+  .ref-preview:hover .ref-del { opacity: 1; }
+  .ref-hint { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+
+  /* Action buttons row */
+  .action-bar {
+    display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap;
+  }
+  .btn {
+    padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: 1px solid; transition: all 0.25s ease;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: inherit; letter-spacing: 0.2px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: white;
+    border-color: rgba(139,92,246,0.4);
+    box-shadow: 0 4px 20px rgba(109,40,217,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(109,40,217,0.45); }
+  .btn-mj {
+    background: linear-gradient(135deg, #8b5cf6, #f97316); color: white;
+    border-color: rgba(249,115,22,0.3);
+    box-shadow: 0 4px 20px rgba(139,92,246,0.25);
+  }
+  .btn-mj:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(139,92,246,0.4); }
+  .btn-ghost {
+    background: transparent; color: var(--text-secondary);
+    border-color: var(--border-color);
+  }
+  .btn-ghost:hover { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-hover); }
+
+  /* ========== MODAL ========== */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0,0,0,0.72); backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; opacity: 0; visibility: hidden;
+    pointer-events: none; transition: all 0.35s ease;
+  }
+  .modal-overlay.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+  .modal-box {
+    width: 100%; max-width: 800px; max-height: 88vh;
+    background: var(--bg-deep); border: 1px solid var(--border-hover);
+    border-radius: var(--radius-2xl); overflow: hidden;
+    transform: scale(0.95) translateY(16px); transition: transform 0.35s cubic-bezier(.16,1,.3,1);
+    display: flex; flex-direction: column;
+  }
+  .modal-overlay.visible .modal-box { transform: scale(1) translateY(0); }
+
+  .modal-hero {
+    aspect-ratio: 16/9; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-hero img { width: 100%; height: 100%; object-fit: cover; }
+  .modal-hero .hero-placeholder {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 64px; opacity: 0.5;
+
+  }
+  .modal-close {
+    position: absolute; top: 14px; right: 14px; z-index: 3;
+    width: 36px; height: 36px; border-radius: 10px;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: white; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  .modal-close:hover { background: rgba(239,68,68,0.7); }
+  .modal-body { padding: 32px; overflow-y: auto; flex: 1; }
+  .modal-body h2 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+  .modal-body .modal-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 20px; }
+  .modal-desc { font-size: 14.5px; color: var(--text-secondary); line-height: 1.8; margin-bottom: 24px; }
+  .modal-tags-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 12px; }
+  .modal-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .modal-tag {
+    padding: 5px 14px; border-radius: 100px; font-size: 12.5px; font-weight: 500;
+    background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); color: #c4b5fd;
+  }
+  .modal-gallery-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 14px; }
+  .modal-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .gallery-item {
+    aspect-ratio: 1; border-radius: var(--radius-md); overflow: hidden;
+    background: var(--bg-elevated); border: 1px solid var(--border-color);
+    cursor: pointer; transition: transform 0.2s, border-color 0.2s;
+  }
+  .gallery-item:hover { transform: scale(1.03); border-color: #8b5cf6; }
+  .gallery-item img { width: 100%; height: 100%; object-fit: cover; }
+  .gallery-placeholder {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); font-size: 11px;
+  }
+  .pinterest-link-bar {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 24px; padding: 14px 16px;
+    background: linear-gradient(135deg, rgba(230,0,35,0.08), rgba(230,0,35,0.03));
+    border: 1px solid rgba(230,0,35,0.15); border-radius: var(--radius-md);
+    text-decoration: none; transition: all 0.2s; cursor: pointer;
+  }
+  .pinterest-link-bar:hover {
+    background: linear-gradient(135deg, rgba(230,0,35,0.14), rgba(230,0,35,0.06));
+    border-color: rgba(230,0,35,0.35); transform: translateY(-1px);
+  }
+  .pinterest-link-icon {
+    width: 28px; height: 28px; min-width: 28px;
+    background: #E60023; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 17px;
+  }
+  .pinterest-link-text { font-size: 13px; color: #E60023; font-weight: 500; }
+  .pinterest-link-arrow { color: var(--text-muted); margin-left: auto; font-size: 14px; }
+  .modal-footer {
+    padding: 20px 32px; border-top: 1px solid var(--border-color);
+    display: flex; justify-content: flex-end; gap: 12px;
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--bg-elevated); border: 1px solid var(--border-hover);
+    color: var(--text-primary); padding: 14px 28px; border-radius: 14px;
+    font-size: 14px; font-weight: 500; z-index: 99999;
+    opacity: 0; visibility: hidden; transition: all 0.35s ease;
+    backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .container { padding: 32px 16px 64px; }
+    .modules-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .style-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .panel-inner { padding: 20px; }
+    .modal-body { padding: 24px; }
+    .modal-gallery { grid-template-columns: repeat(2, 1fr); }
+    .action-bar { flex-direction: column; }
+    .btn { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-badge">✦ Aesthetic Lab v2</div>
+    <h1>AI 视觉风格关键词生成器</h1>
+    <p>选择设计美学与风格，一键生成优化的 Midjourney 提示词</p>
+  </header>
+
+  <!-- Module Grid -->
+  <div class="section-title"><span>🎯 选择模块</span></div>
+  <div id="moduleGrid" class="modules-grid"></div>
+
+  <!-- Options Panels Container -->
+  <div id="panelsContainer"></div>
+
+  <!-- Selected Tags Bar -->
+  <div id="tagsBar" class="tags-bar"></div>
+
+  <!-- Output Section -->
+  <section id="outputSection" class="output-section" style="display:none;">
+    <div class="output-header">
+      <h4>📝 生成的提示词</h4>
+      <span id="charCount" class="char-count">0 字符</span>
+    </div>
+    <textarea id="promptEditor" class="prompt-editor" placeholder="生成的 Midjourney 提示词将显示在这里..."></textarea>
+
+    <!-- Reference Images -->
+    <div class="ref-images-area">
+      <span class="ref-label">📎 参考图</span>
+      <label class="ref-upload-slot" id="uploadSlot">
+        <span>+</span>添加图片
+        <input type="file" accept="image/*" style="display:none;" multiple id="refInput">
+      </label>
+      <div id="refPreviews"></div>
+      <span class="ref-hint" id="refHint">最多4张图片</span>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-bar">
+      <button class="btn btn-mj" onclick="openMidjourney()">🚀 在 Midjourney 生成</button>
+      <button class="btn btn-primary" onclick="copyPrompt()">📋 复制提示词</button>
+      <button class="btn btn-ghost" onclick="regenerate()">🔄 重新生成</button>
+      <button class="btn btn-ghost" onclick="clearAll()">🗑️ 清空全部</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-hero" id="modalHero"></div>
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" id="modalSelectBtn">✓ 选择此风格</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script>
+// ============================================================
+// MODULE DATA — Complete Aesthetic Styles Database
+// ============================================================
+const MODULE_DATA = {
+
+  "design-aesthetics": {
+    id: "design-aesthetics",
+    labelCN: "设计美学风格",
+    labelEN: "Design Aesthetics",
+    icon: "🎨",
+    color: "#8b5cf6",
+    options: [
+      // === A: Minimalism & Functionalism ===
+      { id: "minimalist", label: "Minimalism / 极简主义", en: ["minimalist design", "clean layout", "white space", "functional aesthetics", "less is more", "reductive form", "essential elements", "clarity of purpose"], desc: "Minimalism strips away the non-essential to reveal the core truth. Every element serves a purpose—nothing more, nothing less. Rooted in Bauhaus and De Stijl traditions, it uses generous whitespace, limited palettes, and geometric precision to create visual harmony through restraint.", thumb: "style-thumbnails/Minimalist_design_poster_art_c_2026-04-21T07-34-03.jpg", thumbGradient: "linear-gradient(135deg, #f5f5f5, #d4d4d8, #e8e8ed)", sc: "#8b5cf6", gallery: ["style-thumbnails/Luxury_minimalist_poster_desig_2026-04-23T07-40-36.jpg", "style-thumbnails/High_end_minimalist_poster__pu_2026-04-23T07-40-35.jpg", "style-thumbnails/Premium_minimalist_editorial_p_2026-04-23T07-40-38.jpg"] },
+      { id: "japanese-minimal", label: "Japanese Minimalism / 日式极简", en: ["japanese minimalism", "wabi-sabi influence", "natural materials", "organic simplicity", "zen aesthetic", "subtle textures", "muted earth tones", "asymmetrical balance"], desc: "Japanese minimalism embraces imperfection as beauty. Drawing from Zen philosophy and Wabi-Sabi principles, it celebrates natural materials like raw wood, handmade paper, and unglazed ceramic. The palette stays muted—off-whites, warm grays, soft beiges—with occasional touches from nature.", thumb: "style-thumbnails/Japanese_minimalist_poster_des_2026-04-21T07-34-39.jpg", thumbGradient: "linear-gradient(135deg, #faf6f0, #e8dfd0, #d4c4a8)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_Japanese_minimalist_poster___2026-04-23T02-56-35.jpg", "style-thumbnails/A_Japanese_minimalism_poster___2026-04-23T02-56-33.jpg", "style-thumbnails/A_Japanese_zen_poster__abstrac_2026-04-23T02-56-54.jpg"] },
+      { id: "dark-minimal", label: "Dark Minimalism / 暗黑极简", en: ["dark minimalism", "deep blacks", "high contrast minimal", "noir aesthetic", "monochrome darkness", "shadow play", "dramatic emptiness", "luxury dark"], desc: "Dark minimalism takes restraint into the shadows. Pure black backgrounds create infinite depth, while carefully placed light elements emerge with surgical precision. It's the aesthetic of luxury brands, high-end editorial, and contemporary art spaces that use darkness as a canvas.", thumb: "style-thumbnails/Dark_minimalist_noir_poster_de_2026-04-21T07-35-17.jpg", thumbGradient: "linear-gradient(135deg, #111118, #1a1a24, #0d0d12)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_dark_mode_aesthetic_poster___2026-04-23T02-57-29.jpg", "style-thumbnails/A_dark_mode_design_poster__mid_2026-04-23T02-57-31.jpg", "style-thumbnails/Dark_minimalist_luxury_poster__2026-04-23T07-41-45.jpg"] },
+      { id: "chinese-minimal", label: "New Chinese Minimal / 新中式极简", en: ["new chinese minimalist", "oriental zen", "ink wash aesthetic", "bamboo motif", "scholar elegance", "contemporary oriental", "chinese modernism", "eastern philosophy in design"], desc: "New Chinese minimalism bridges millennia of tradition with contemporary sensibility. Ink-wash painting informs its approach to negative space, while traditional motifs—bamboo, mountains, calligraphic strokes—are reinterpreted through a modern, restrained lens. The result feels both ancient and forward-thinking.", thumb: "style-thumbnails/New_Chinese_minimalist_poster__2026-04-21T07-35-51.jpg", thumbGradient: "linear-gradient(135deg, #f0ebe0, #c9b896, #8b7355)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_new_Chinese_style_poster__tr_2026-04-23T02-58-19.jpg", "style-thumbnails/Ink_wash_landscape_with_misty__2026-04-23T02-59-27.jpg", "style-thumbnails/A_new_Oriental_poster__modern__2026-04-23T02-58-22.jpg"] },
+      { id: "quiet-luxury", label: "Quiet Luxury / 静奢风", en: ["quiet luxury", "stealth wealth", "understated elegance", "refined minimalism", "expensive simplicity", "neutral richness", "tailored sophistication", "old money aesthetic"], desc: "Quiet luxury whispers where others shout. No logos, no ostentation—just impeccable materials, perfect proportions, and an intuitive sense that quality needs no announcement. Think Loro Piana, The Row, Celine under Phoebe Philo. It's wealth that doesn't need to prove itself.", thumb: "style-thumbnails/Quiet_luxury_stealth_wealth_po_2026-04-21T07-50-00.jpg", thumbGradient: "linear-gradient(135deg, #e8e4df, #cfc7bc, #a89f91)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_quiet_luxury_poster__underst_2026-04-23T03-08-31.jpg", "style-thumbnails/A_quiet_luxury_art_poster__sim_2026-04-23T03-08-30.jpg", "style-thumbnails/A_quiet_luxury_design_poster___2026-04-23T03-09-20.jpg"] },
+      { id: "swiss-style", label: "Swiss International / 瑞士国际主义", en: ["swiss international style", "international typographic style", "grid system", "sans-serif typography", "objective photography", "asymmetric layouts", "mathematical precision", "rational design"], desc: "The Swiss International Style is design's most influential movement. Born in 1950s Switzerland, it established the grid system, elevated sans-serif typefaces like Helvetica to canonical status, and proved that clarity and beauty are not opposites but allies. Every decision is rational, every placement intentional.", thumb: "style-thumbnails/Swiss_International_Style_post_2026-04-21T04-11-11.jpg", thumbGradient: "linear-gradient(135deg, #ffffff, #e8e8e8, #cccccc)", sc: "#8b5cf6", gallery: ["style-thumbnails/Swiss_International_Style_post_2026-04-23T07-41-46.jpg", "style-thumbnails/Swiss_style_grid_based_poster__2026-04-23T07-41-47.jpg", "style-thumbnails/Swiss_typographic_poster__stun_2026-04-23T07-42-26.jpg"] },
+      { id: "bauhaus", label: "Bauhaus / 包豪斯", en: ["bauhaus design", "form follows function", "geometric purity", "primary colors circle triangle square", "industrial materials", "universal typography", "workshop aesthetic", "modernist pioneer"], desc: "Bauhaus (1919–1933) was more than a school—it was a manifesto for uniting craft, art, and technology under one roof. Its legacy lives on in every piece of functional design: primary-colored geometry, sans-serif fonts, industrial materials, and the radical idea that good design should be accessible to everyone.", thumb: "style-thumbnails/Bauhaus_design_composition_pos_2026-04-21T04-11-09.jpg", thumbGradient: "linear-gradient(135deg, #e63946, #f1faee, #457b9d, #1d3557)", sc: "#8b5cf6", gallery: ["style-thumbnails/Bauhaus_poster_design__bold_ge_2026-04-23T07-42-24.jpg", "style-thumbnails/Bauhaus_composition_poster__ab_2026-04-23T07-42-29.jpg", "style-thumbnails/Bauhaus_style_poster_with_circ_2026-04-23T07-43-17.jpg"] },
+      { id: "de-stijl", label: "De Stijl / 风格派", en: ["de stijl", "neo-plasticism", "mondrian composition", "pure abstraction", "horizontal vertical lines", "primary colors only", "rectangular grid", "dynamic equilibrium"], desc: "De Stijl (The Style) sought universal harmony through radical reduction.", thumb: "style-thumbnails/Piet_Mondrian_authentic_De_Sti_2026-04-21T06-51-59.jpg", thumbGradient: "linear-gradient(135deg, #fff, #ffd700, #0000ff, #ff0000)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_De_Stijl_poster__strict_grid_2026-04-23T03-04-09.jpg", "style-thumbnails/A_De_Stijl_art_poster__abstrac_2026-04-23T03-04-06.jpg", "style-thumbnails/A_neoplasticism_poster__pure_g_2026-04-23T03-04-06.jpg"] },
+      { id: "suprematism", label: "Suprematism / 至上主义", en: ["suprematism", "malevich black square", "pure feeling", "zero of form", "geometric supremacy", "non-objective art", "spiritual abstraction", "russian avant-garde"], desc: "Suprematism declared that art should transcend representation entirely. Kazimir Malevich's Black Square (1915) was not a painting of a square—it was pure feeling made visible. In design today, this manifests as bold geometric compositions that prioritize emotional resonance over literal meaning.", thumb: "style-thumbnails/Suprematist_abstract_compositi_2026-04-21T04-11-43.jpg", thumbGradient: "linear-gradient(135deg, #000000, #1a1a3e, #f5f0e8)", sc: "#8b5cf6", gallery: ["style-thumbnails/A_suprematist_poster__pure_geo_2026-04-23T03-02-42.jpg", "style-thumbnails/A_suprematism_art_poster__floa_2026-04-23T03-02-39.jpg", "style-thumbnails/A_suprematist_poster__dynamic__2026-04-23T03-02-40.jpg"] },
+
+      // === B: Maximalism & Ornamentation ===
+      { id: "maximalism", label: "Maximalism / 极繁主义", en: ["maximalist design", "more is more", "layered patterns", "eclectic mixing", "visual abundance", "rich ornamentation", "bold combinations", "curated chaos"], desc: "Maximalism rejects minimalism's austerity in favor of joyful excess. Patterns clash gloriously, colors pile up, objects accumulate—and somehow it works when done with confidence. It's the design equivalent of a curated cabinet of curiosities: overwhelming in the best possible way.", thumb: "style-thumbnails/Maximalist_poster_design__dens_2026-04-21T07-42-50.jpg", thumbGradient: "linear-gradient(135deg, #ff006e, #fb5607, #ffbe0b, #8338ec, #3a86ff)", sc: "#f97316", gallery: ["style-thumbnails/A_maximalist_poster__extremely_2026-04-23T02-45-33.jpg", "style-thumbnails/A_maximalist_collage_poster__m_2026-04-23T02-45-37.jpg", "style-thumbnails/A_maximalist_ornate_poster__in_2026-04-23T02-45-36.jpg"] },
+      { id: "baroque", label: "Baroque / 巴洛克", en: ["baroque design", "ornate detailing", "gold leaf accents", "dramatic curves", "theatrical grandeur", "rich velvet textures", "elaborate frames", "opulent luxury"], desc: "Baroque design is theater made tangible. Sweeping curves, gilded details, dramatic chiaroscuro lighting, and an almost aggressive sense of opulence define this 17th-century aesthetic. In contemporary design, it appears in luxury branding, editorial spreads, and anywhere that demands visual spectacle.", thumb: "style-thumbnails/Baroque_poster_design__ornate__2026-04-21T07-43-28.jpg", thumbGradient: "linear-gradient(135deg, #8B6914, #DAA520, #FFD700, #4A3000)", sc: "#f97316", gallery: ["style-thumbnails/A_baroque_art_poster__dramatic_2026-04-23T02-46-09.jpg", "style-thumbnails/A_baroque_classical_poster__el_2026-04-23T02-48-01.jpg", "style-thumbnails/A_baroque_luxury_poster__dark__2026-04-23T02-46-16.jpg"] },
+      { id: "neoclassical", label: "Neoclassical / 新古典", en: ["neoclassical design", "greek roman revival", "symmetrical columns", "pediment motifs", "timeless elegance", "architectural order", "marble textures", "classical proportions"], desc: "Neoclassicism looks back at Greco-Roman antiquity with admiration and discipline. Symmetrical compositions, column-like structures, pediment shapes, and marble-textured surfaces create an atmosphere of timeless dignity. It speaks of permanence, reason, and civilized order.", thumb: "style-thumbnails/Neoclassical_architecture_post_2026-04-21T07-44-01.jpg", thumbGradient: "linear-gradient(135deg, #F5F5DC, #D4AF37, #C0C0C0, #2F4F4F)", sc: "#f97316", gallery: ["style-thumbnails/A_neoclassical_poster__clean_e_2026-04-23T02-48-48.jpg", "style-thumbnails/A_neoclassical_art_poster__sta_2026-04-23T02-48-34.jpg", "style-thumbnails/A_neoclassical_design_poster___2026-04-23T02-48-37.jpg"] },
+      { id: "art-deco", label: "Art Deco / 装饰艺术", en: ["art deco", "geometric glamour", "streamlined forms", "sunburst motifs", "chevron patterns", "gold chrome accents", "1920s luxury", "machine age elegance"], desc: "Art Deco captured the optimism of the Roaring Twenties: sleek geometry, sunburst motifs, gold accents, and a machine-age sensibility that felt simultaneously futuristic and luxurious. From Chrysler Building spires to Great Gatsby parties, Deco remains design's most glamorous vocabulary.", thumb: "style-thumbnails/Authentic_1920s_Art_Deco_poste_2026-04-21T06-52-07.jpg", thumbGradient: "linear-gradient(135deg, #CFB53B, #1a1a2e, #c9a227, #f4e4ba)", sc: "#f97316", gallery: ["style-thumbnails/Art_Deco_poster_1920s_Great_Ga_2026-04-23T07-49-25.jpg", "style-thumbnails/Art_Deco_travel_poster__stream_2026-04-23T07-49-28.jpg", "style-thumbnails/Art_Deco_fashion_illustration__2026-04-23T07-49-30.jpg"] },
+      { id: "art-nouveau", label: "Art Nouveau / 新艺术运动", en: ["art nouveau", "whiplash curves", "organic floral forms", "nature inspired", "flowing lines", "handcrafted detail", "mucha posters", "sinuous ornamentation"], desc: "Art Nouveau (1890–1910) was a rebellion against industrial coldness. Its signature is the whiplash curve—lines that flow like vines, hair like seaweed, ironwork like plant stems. Alphonse Mucha's posters defined the look: women framed by halos of flowers, everything alive with organic energy.", thumb: "style-thumbnails/Art_Nouveau_poster_design_wide_2026-04-21T04-12-17.jpg", thumbGradient: "linear-gradient(135deg, #2d5a27, #8fbc8f, #f5e6d3, #daa520)", sc: "#f97316", gallery: ["style-thumbnails/Art_Nouveau_poster_in_Alphonse_2026-04-23T07-48-23.jpg", "style-thumbnails/Art_Nouveau_decorative_panel_w_2026-04-23T07-48-28.jpg", "style-thumbnails/Art_Nouveau_wrought_iron_gate__2026-04-23T07-48-44.jpg"] },
+      { id: "gothic", label: "Gothic / 哥特式", en: ["gothic design", "pointed arches", "dark romance", "cathedral architecture", "ornate tracery", "medieval atmosphere", "dramatic verticality", "stained glass aesthetic"], desc: "Gothic design reaches toward heaven with pointed arches and ribbed vaults. Dark, romantic, slightly ominous—it's the visual language of medieval cathedrals reimagined for contemporary contexts. Think intricate tracery, dramatic verticality, and an atmosphere that balances reverence with unease.", thumb: "style-thumbnails/Gothic_cathedral_poster_design_2026-04-21T07-44-48.jpg", thumbGradient: "linear-gradient(135deg, #1a0a2e, #2d1b4e, #4a1942, #0d0d0d)", sc: "#f97316", gallery: ["style-thumbnails/A_gothic_dark_poster__pointed__2026-04-23T02-49-39.jpg", "style-thumbnails/A_gothic_art_poster__dark_roma_2026-04-23T02-49-27.jpg", "style-thumbnails/A_gothic_poster__dramatic_dark_2026-04-23T02-49-30.jpg"] },
+      { id: "fantasy-gothic", label: "Fantasy Gothic / 奇幻哥特", en: ["fantasy gothic", "dark fantasy aesthetic", "enchanted darkness", "gothic romance", "mystical ornate", "ethereal shadows", "romantic gloom", "fairytale gothic"], desc: "Fantasy Gothic blends medieval darkness with magical wonder. Imagine cathedral spires piercing moonlit clouds, roses growing through stone cracks, candlelight flickering in ancient halls—not frightening, but enchantingly mysterious. It's the aesthetic of dark fairytales and romantic fantasy novels.", thumb: "style-thumbnails/Fantasy_gothic_dark_fairytale__2026-04-21T06-52-07.jpg", thumbGradient: "linear-gradient(135deg, #1a0a2e, #4a0e4e, #0f0f23, #8b008b)", sc: "#f97316", gallery: ["style-thumbnails/A_fantasy_gothic_poster__magic_2026-04-23T02-50-17.jpg", "style-thumbnails/A_fantasy_gothic_art_poster__m_2026-04-23T02-50-18.jpg", "style-thumbnails/A_fantasy_gothic_poster__ornat_2026-04-23T02-50-19.jpg"] },
+
+      // === C: Abstraction & Geometric Composition ===
+      { id: "constructivism", label: "Constructivism / 构成主义", en: ["constructivism", "russian constructivist", "industrial geometric", "photomontage", "diagonal dynamism", "revolutionary graphics", "engineering aesthetics", "built form"], desc: "Constructivism was Soviet Russia's answer to art's purpose: build, don't just decorate. Rodchenko's photomontages, Lissitzky's spatial compositions—all used diagonal lines, industrial imagery, and bold red/black/white to communicate revolutionary ideas.", thumb: "style-thumbnails/Constructivist_poster_design_w_2026-04-21T04-13-07.jpg", thumbGradient: "linear-gradient(135deg, #cc0000, #ffffff, #000000, #cc0000)", sc: "#3b82f6", gallery: ["style-thumbnails/Russian_Constructivism_poster__2026-04-23T07-50-27.jpg", "style-thumbnails/Constructivist_book_cover_desi_2026-04-23T07-50-25.jpg", "style-thumbnails/Constructivist_film_poster_wit_2026-04-23T07-50-27.jpg"] },
+      { id: "deconstruction", label: "Deconstruction / 解构主义", en: ["deconstructive design", "fragmented forms", "overlapping layers", "broken grids", "controlled chaos", "architectural deconstruction", "dissonant harmony", "non-linear composition"], desc: "Deconstruction takes things apart to see what happens. Grids break, layers overlap unpredictably, text rotates and fragments—and yet the whole somehow coheres. Inspired by Derrida's philosophy and Gehry's architecture.", thumb: "style-thumbnails/Deconstructive_design_poster_w_2026-04-21T04-13-00.jpg", thumbGradient: "linear-gradient(135deg, #2d2d2d, #e8e8e8, #1a1a1a, #c0c0c0)", sc: "#3b82f6", gallery: ["style-thumbnails/Deconstructivist_poster_David__2026-04-23T07-51-48.jpg", "style-thumbnails/Deconstructivist_typographic_p_2026-04-23T07-51-48.jpg", "style-thumbnails/Deconstructivist_editorial_des_2026-04-23T07-51-45.jpg"] },
+      { id: "cubism", label: "Cubism / 立体主义", en: ["cubist composition", "fragmented perspective", "multiple viewpoints", "geometric faceting", "picasso influenced", "analytical cubism", "synthetic cubism", "shattered form"], desc: "Cubism shattered single-point perspective forever. Picasso and Braque showed objects from multiple angles simultaneously, breaking them into geometric facets that the mind reassembles.", thumb: "style-thumbnails/Cubist_composition_poster_wide_2026-04-21T04-13-04.jpg", thumbGradient: "linear-gradient(135deg, #8b7355, #c4a77d, #e8dcc8, #5c4033)", sc: "#3b82f6", gallery: ["style-thumbnails/Cubist_poster_in_Picasso_Braqu_2026-04-23T07-52-31.jpg", "style-thumbnails/Cubist_still_life_with_guitar__2026-04-23T07-52-30.jpg", "style-thumbnails/Synthetic_cubism_collage_artwo_2026-04-23T07-52-35.jpg"] },
+      { id: "op-art", label: "Op Art / 欧普艺术", en: ["op art", "optical illusion", "vibration effects", "moire patterns", "geometric perception", "movement without motion", "visual tension", "eye-bending design"], desc: "Op Art plays tricks on your eyes. Through precise geometric arrangements, it creates the illusion of movement, vibration, or three-dimensionality on flat surfaces. Bridget Riley's stripe paintings prove mathematics can produce genuine visual excitement.", thumb: "style-thumbnails/Op_Art_optical_illusion_poster_2026-04-21T04-13-01.jpg", thumbGradient: "linear-gradient(135deg, #000000, #ffffff, #000000, #ffffff)", sc: "#3b82f6", gallery: ["style-thumbnails/Op_art_poster_in_Bridget_Riley_2026-04-23T07-53-17.jpg", "style-thumbnails/Op_art_geometric_poster_Vasare_2026-04-23T07-53-17.jpg", "style-thumbnails/Op_art_hypnotic_spiral_pattern_2026-04-23T07-53-16.jpg"] },
+      { id: "memphis", label: "Memphis Design / 孟菲斯", en: ["memphis design", "1980s postmodern", "bold geometric shapes", "squiggles and zigzags", "clashing colors", "playful patterns", "terrazzo texture", "anti-design attitude"], desc: "Memphis Group (Milan, 1980s) was design's punk moment. Squiggles, triangles, bright clashing colors, terrazzo patterns—playful, irreverent, and unapologetically fun.", thumb: "style-thumbnails/Memphis_Design_poster_wide_for_2026-04-21T04-13-41.jpg", thumbGradient: "linear-gradient(135deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3, #54a0ff)", sc: "#3b82f6", gallery: ["style-thumbnails/Memphis_Milano_design_poster_1_2026-04-23T07-54-18.jpg", "style-thumbnails/Memphis_style_1980s_poster_wit_2026-04-23T07-53-58.jpg", "style-thumbnails/Memphis_Milano_furniture_poste_2026-04-23T07-54-02.jpg"] },
+      { id: "conceptual-art", label: "Conceptual Art / 概念艺术", en: ["conceptual design", "idea over form", "intellectual aesthetics", "philosophical visuals", "minimal conceptual", "thought-provoking", "semantic design", "meaning-driven composition"], desc: "Conceptual art puts the idea before the execution. The visual serves the concept. In design practice, this means work that makes you think first, admire second.", thumb: "style-thumbnails/Conceptual_art_poster_wide__id_2026-04-21T04-13-40.jpg", thumbGradient: "linear-gradient(135deg, #f0f0f0, #d0d0d0, #a0a0a0, #e0e0e0)", sc: "#3b82f6", gallery: ["style-thumbnails/A_conceptual_art_poster__thoug_2026-04-23T03-00-02.jpg", "style-thumbnails/A_conceptual_art_poster__surre_2026-04-23T03-00-01.jpg", "style-thumbnails/A_conceptual_design_poster__mi_2026-04-23T03-00-03.jpg"] },
+      { id: "biomorphic", label: "Biomorphic / 生物形态", en: ["biomorphic design", "organic abstract forms", "cell-like shapes", "fluid geometry", " microscopic patterns", "nature-inspired abstraction", "amoeba forms", "soft-edged composition"], desc: "Biomorphic design borrows shapes from living things without depicting them directly. Cells under microscope, amoebas spreading, coral formations—organic abstractions that feel alive.", thumb: "style-thumbnails/Biomorphic_design_poster_wide__2026-04-21T04-13-37.jpg", thumbGradient: "linear-gradient(135deg, #7cb342, #aed581, #dcedc8, #558b2f)", sc: "#3b82f6", gallery: ["style-thumbnails/Biomorphic_design_poster_with__2026-04-23T07-55-02.jpg", "style-thumbnails/Biomorphic_abstract_poster_wit_2026-04-23T07-54-59.jpg", "style-thumbnails/Biomorphic_poster_design_with__2026-04-23T07-55-03.jpg"] },
+
+      // === D: Expressionism & Emotional Release ===
+      { id: "neo-expressionism", label: "Neo-Expressionism / 新表现主义", en: ["neo-expressionist", "raw brushwork", "emotional intensity", "gestural marks", "visceral texture", "bold color fields", "spontaneous creation", "psychological depth"], desc: "Neo-Expressionism (late 1970s–80s) brought emotion back to art after conceptualism's cool detachment. Thick paint, violent gestures, intense color—Basquiat, Kiefer, Schnabel made work that bled feeling.", thumb: "style-thumbnails/Neo_Expressionist_painting_pos_2026-04-21T04-14-14.jpg", thumbGradient: "linear-gradient(135deg, #c0392b, #e74c3c, #f39c12, #2c3e50)", sc: "#3b82f6", gallery: ["style-thumbnails/A_neo_expressionist_poster__bo_2026-04-23T03-00-46.jpg", "style-thumbnails/A_neo_expressionist_art_poster_2026-04-23T03-00-42.jpg", "style-thumbnails/A_neo_expressionist_design_pos_2026-04-23T03-00-47.jpg"] },
+      { id: "fauvism", label: "Fauvism / 野兽派", en: ["fauvist colors", "wild palette", "non-naturalistic hue", "matisse inspired", "emotional color", "saturated expression", "painterly freedom", "color-as-feeling"], desc: "The Fauves (Wild Beasts) shocked Paris in 1905 by painting trees red and faces green. Color wasn't for description—it was for emotion. Matisse led the charge.", thumb: "style-thumbnails/Henri_Matisse_style_cut_out_po_2026-04-21T07-36-32.jpg", thumbGradient: "linear-gradient(135deg, #e63946, #f4a261, #2a9d8f, #264653)", sc: "#3b82f6", gallery: ["style-thumbnails/A_fauvist_poster__bold_non_nat_2026-04-23T03-01-26.jpg", "style-thumbnails/A_fauvist_art_poster__landscap_2026-04-23T03-01-19.jpg", "style-thumbnails/A_fauvist_design_poster__abstr_2026-04-23T03-01-26.jpg"] },
+      { id: "impressionist-design", label: "Impressionism / 印象派设计参考", en: ["impressionist light", "visible brushstrokes", "captured moment", "atmospheric color", "plein air feeling", "optical color mixing", "fleeting impression", "light and atmosphere"], desc: "Impressionism taught us to see light differently. Monet's water lilies, Renoir's dappled sunlight—these works capture moments rather than things.", thumb: "style-thumbnails/Impressionism_poster_design_in_2026-04-21T07-45-22.jpg", thumbGradient: "linear-gradient(135deg, #87CEEB, #98FB98, #FFD700, #DDA0DD)", sc: "#3b82f6", gallery: ["style-thumbnails/An_impressionism_style_poster__2026-04-23T02-55-45.jpg", "style-thumbnails/An_impressionist_poster__impre_2026-04-23T02-55-58.jpg", "style-thumbnails/An_impressionism_poster__water_2026-04-23T02-55-47.jpg"] },
+      { id: "naive-art", label: "Naive / Primitive Art / 原始派", en: ["naive art style", "primitive charm", "childlike drawing", "unsophisticated honesty", "folk art influence", "direct expression", "untrained aesthetics", "authentic simplicity"], desc: "Naive art looks like it was made by someone who never studied technique—and that's precisely its power. Henri Rousseau's jungle paintings—honest in ways trained artists struggle to achieve.", thumb: "style-thumbnails/Henri_Rousseau_Naive_Primitive_2026-04-21T06-54-04.jpg", thumbGradient: "linear-gradient(135deg, #f4d03f, #e67e22, #27ae60, #2980b9)", sc: "#3b82f6", gallery: ["style-thumbnails/A_naive_folk_art_poster__child_2026-04-23T02-44-54.jpg", "style-thumbnails/A_naive_art_poster__simple_bol_2026-04-23T02-44-59.jpg", "style-thumbnails/A_naive_illustration_poster__w_2026-04-23T02-45-00.jpg"] },
+      { id: "color-field", label: "Color Field Painting / 色域绘画", en: ["color field painting", "large scale color", "immersive hue", "rothko inspired", "emotional resonance of color", "floating color zones", "meditative abstraction", "chromatic immersion"], desc: "Color Field painters like Mark Rothko believed that color alone could provoke profound emotional experiences.", thumb: "style-thumbnails/Mark_Rothko_Color_Field_Painti_2026-04-21T06-52-20.jpg", thumbGradient: "linear-gradient(135deg, #d35400, #c0392b, #8e44ad, #2980b9)", sc: "#3b82f6", gallery: ["style-thumbnails/A_color_field_painting_poster__2026-04-23T03-02-03.jpg", "style-thumbnails/A_color_field_art_poster__stac_2026-04-23T03-02-02.jpg", "style-thumbnails/A_color_field_poster__minimali_2026-04-23T03-02-07.jpg"] },
+
+      // === E: Pop Culture & Pop Art ===
+      { id: "pop-art-60s", label: "Pop Art 1960s / 波普艺术", en: ["pop art style", "andy warhol influence", "comic book aesthetic", "ben-day dots", "mass media imagery", "celebration of consumer culture", "bold outlines", "repetition and variation"], desc: "Pop Art crashed the party between high and low culture. Warhol's soup cans, Lichtenstein's comic panels—they took mass-produced imagery and put it in galleries.", thumb: "style-thumbnails/Pop_Art_1960s_poster_wide__And_2026-04-21T04-14-54.jpg", thumbGradient: "linear-gradient(135deg, #ff00ff, #00ffff, #ffff00, #ff0000)", sc: "#f97316", gallery: ["style-thumbnails/Pop_art_poster_in_Andy_Warhol__2026-04-23T07-55-47.jpg", "style-thumbnails/Pop_art_Roy_Lichtenstein_style_2026-04-23T07-55-46.jpg", "style-thumbnails/Pop_art_retro_1960s_advertisem_2026-04-23T07-55-45.jpg"] },
+      { id: "neo-pop", label: "Neo-Pop / 新波普", en: ["neo pop art", "contemporary pop", "digital native aesthetic", "meme culture visual", "internet surrealism", "hyper-commercial", "ironic branding", "post-internet art"], desc: "Neo-Pop updates Warhol's formula for the internet age. Meme formats become fine art, brand logos get subverted.", thumb: "style-thumbnails/Neo_Pop_digital_poster_wide__c_2026-04-21T04-14-56.jpg", thumbGradient: "linear-gradient(135deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3, #1dd1a1)", sc: "#f97316", gallery: ["style-thumbnails/Neo_pop_art_poster_in_Takashi__2026-04-23T07-56-34.jpg", "style-thumbnails/Neo_pop_KAWS_style_poster__car_2026-04-23T07-56-30.jpg", "style-thumbnails/Neo_pop_art_exhibition_poster__2026-04-23T07-56-30.jpg"] },
+      { id: "collage", label: "Collage / 拼贴", en: ["collage aesthetic", "cut and paste", "mixed media layering", "found imagery", "analog collage", "digital montage", "juxtaposition", "layered meaning"], desc: "Collage is design's most democratic technique: cut things out, put them together, make something new. From Hannah Hoch's Dada masterpieces to contemporary mood boards.", thumb: "style-thumbnails/Collage_art_poster_wide__mixed_2026-04-21T04-14-58.jpg", thumbGradient: "linear-gradient(135deg, #ffecd2, #fcb69f, #a8edea, #fed6e3)", sc: "#f97316", gallery: ["style-thumbnails/Mixed_media_collage_poster_wit_2026-04-23T07-57-18.jpg", "style-thumbnails/Surreal_collage_art_poster_wit_2026-04-23T07-57-18.jpg", "style-thumbnails/Contemporary_collage_poster_wi_2026-04-23T07-57-19.jpg"] },
+      { id: "kidcore", label: "Kidcore / 童趣核", en: ["kidcore aesthetic", "childhood nostalgia", "primary colors playful", "toy-like design", "innocent joy", "crayon colors", "rounded shapes", "whimsical innocence"], desc: "Kidcore is adult design filtered through childhood memories. Chunky shapes, Crayola-bright colors, toy-like proportions.", thumb: "style-thumbnails/Kidcore_aesthetic_poster_wide__2026-04-21T04-14-59.jpg", thumbGradient: "linear-gradient(135deg, #FF6B6B, #FFE66D, #4ECDC4, #FF6B9D)", sc: "#f97316", gallery: ["style-thumbnails/Kidcore_aesthetic_poster__nost_2026-04-23T07-58-03.jpg", "style-thumbnails/Kidcore_poster_with_playful_ch_2026-04-23T07-58-04.jpg", "style-thumbnails/Kidcore_aesthetic_collection_w_2026-04-23T07-58-05.jpg"] },
+      { id: "cottagecore", label: "Cottagecore / 田园核", en: ["cottagecore aesthetic", "pastoral romanticism", "cottage garden vibes", "soft florals", "rustic charm", "dreamy countryside", "handmade warmth", "nostalgic pastoral"], desc: "Cottagecore romanticizes rural life with the gentleness of a storybook. Soft florals, vintage embroidery patterns.", thumb: "style-thumbnails/Cottagecore_pastoral_poster_wi_2026-04-21T04-14-55.jpg", thumbGradient: "linear-gradient(135deg, #fdfcf0, #e8f5e9, #fce4ec, #fff8e1)", sc: "#f97316", gallery: ["style-thumbnails/Cottagecore_aesthetic_poster_w_2026-04-23T07-58-51.jpg", "style-thumbnails/Cottagecore_poster_with_picnic_2026-04-23T07-58-51.jpg", "style-thumbnails/Cottagecore_aesthetic_still_li_2026-04-23T07-58-53.jpg"] },
+
+      // === F: Digital Glitch & Tech Aesthetics ===
+      { id: "glitch-art", label: "Glitch Art / 故障艺术", en: ["glitch art effect", "digital corruption", "pixel displacement", "rgb split", "signal interference", "datamoshing aesthetic", "error beauty", "corrupted file look"], desc: "Glitch art finds beauty in digital errors. Corrupted files, signal interference, RGB channel splits—what was once a bug becomes a feature.", thumb: "style-thumbnails/Glitch_art_poster_wide__digita_2026-04-21T04-15-31.jpg", thumbGradient: "linear-gradient(135deg, #ff0040, #00ff40, #4000ff, #ff0040)", sc: "#06b6d4", gallery: ["style-thumbnails/Glitch_art_poster_with_corrupt_2026-04-23T07-59-38.jpg", "style-thumbnails/Digital_glitch_art_poster_with_2026-04-23T07-59-36.jpg", "style-thumbnails/Glitch_aesthetic_poster_with_b_2026-04-23T07-59-37.jpg"] },
+      { id: "vhs-glitch", label: "VHS Glitch / VHS故障", en: ["vhs aesthetic", "analog video noise", "tracking errors", "tape degradation", "80s home video", "retro video artifacts", "chromatic aberration analog", "lo-fi video"], desc: "VHS glitch specifically evokes the warmth and decay of analog videotape. Tracking lines, color bleeding, temporal smearing.", thumb: "style-thumbnails/VHS_glitch_aesthetic_poster_wi_2026-04-21T04-15-35.jpg", thumbGradient: "linear-gradient(135deg, #8B0000, #FF4500, #FFD700, #2F2F2F)", sc: "#06b6d4", gallery: ["style-thumbnails/VHS_glitch_poster_with_retro_8_2026-04-23T08-00-25.jpg", "style-thumbnails/Retro_VHS_tape_glitch_aestheti_2026-04-23T08-00-26.jpg", "style-thumbnails/80s_VHS_aesthetic_poster_with__2026-04-23T08-00-23.jpg"] },
+      { id: "acid-design", label: "Acid Design / 酸性设计", en: ["acid design", "acid graphics", "warping liquid type", "chrome metallic", "iridescent surfaces", "distorted geometry", "psychedelic tech", "liquid metal finish"], desc: "Acid design melts reality. Chrome text warps like liquid metal, iridescent surfaces shift color as you move.", thumb: "style-thumbnails/Acid_design_poster_wide__warpi_2026-04-21T04-15-33.jpg", thumbGradient: "linear-gradient(135deg, #c0f0ff, #ff00ff, #ffff00, #00ff00, #ff6600)", sc: "#06b6d4", gallery: ["style-thumbnails/Acid_design_poster_with_liquid_2026-04-23T08-01-15.jpg", "style-thumbnails/Acid_graphics_poster_with_warp_2026-04-23T08-01-12.jpg", "style-thumbnails/Acid_design_abstract_poster_wi_2026-04-23T08-01-13.jpg"] },
+      { id: "acid-typography", label: "Acid Typography / 酸性排版", en: ["acid typography", "liquid distorted text", "warping letterforms", "chrome letters", "melting typeface", "experimental lettering", "fluid typography", "metallic warped text"], desc: "Acid typography focuses specifically on text that refuses to behave. Letters stretch, melt, reflect like mercury pools.", thumb: "style-thumbnails/Acid_typography_poster_wide__l_2026-04-21T04-15-32.jpg", thumbGradient: "linear-gradient(135deg, #e0e0e0, #c0c0ff, #ffc0ff, #c0ffff)", sc: "#06b6d4", gallery: ["style-thumbnails/Acid_typography_poster_with_3D_2026-04-23T08-01-12.jpg", "style-thumbnails/Acid_liquid_typography_poster__2026-04-23T08-01-15.jpg", "style-thumbnails/Experimental_acid_type_poster__2026-04-23T08-01-15.jpg"] },
+      { id: "fluid-gradient", label: "Fluid Gradient / 液态渐变", en: ["fluid gradient mesh", "liquid color blend", "smooth color transitions", "mesh gradient", "iridescent flow", "aurora color effect", "holographic surface", "color bloom"], desc: "Fluid gradients are what happens when color stops being static.", thumb: "style-thumbnails/Grunge_aesthetic_poster__distr_2026-04-21T07-16-17.jpg", thumbGradient: "linear-gradient(135deg, #667eea, #764ba2, #f093fb, #f5576c, #4facfe)", sc: "#06b6d4", gallery: ["style-thumbnails/Fluid_gradient_abstract_poster_2026-04-23T08-01-56.jpg", "style-thumbnails/Fluid_gradient_blob_poster_wit_2026-04-23T08-02-01.jpg", "style-thumbnails/Abstract_fluid_gradient_poster_2026-04-23T08-01-57.jpg"] },
+      { id: "y2k-aesthetic", label: "Y2K Aesthetic / Y2K千禧", en: ["y2k aesthetic", "2000s futurism", "metallic bubblegum", "cyber cute", "early digital optimism", "flip phone era", "pvc shiny surfaces", "millennium optimism"], desc: "Y2K aesthetic captures the specific techno-optimism of 1999-2003. Metallic pinks, bubbly interfaces, translucent plastic.", thumb: "style-thumbnails/Y2K_millennium_aesthetic_poste_2026-04-21T07-16-26.jpg", thumbGradient: "linear-gradient(135deg, #ff69b4, #87ceeb, #c0c0c0, #ffd700)", sc: "#06b6d4", gallery: ["style-thumbnails/A_Y2K_millennium_era_poster__s_2026-04-22T10-25-12.jpg", "style-thumbnails/A_Y2K_pop_poster__holographic__2026-04-22T10-25-46.jpg", "style-thumbnails/A_Y2K_futuristic_poster__chrom_2026-04-22T10-26-21.jpg"] },
+      { id: "microsoft-aero", label: "Microsoft Aero / 微软Aero", en: ["windows vista aero", "glass morphism origin", "translucent windows", "frosted glass ui", "desktop widget era", "2007 computing aesthetic", "glossy interface", "reflection effects"], desc: "Microsoft Aero (Windows Vista/7) introduced glassmorphism to mainstream computing. Translucent window borders, frosted glass effects.", thumb: "style-thumbnails/Microsoft_Aero_glassmorphism_p_2026-04-21T04-16-24.jpg", thumbGradient: "linear-gradient(135deg, #4facfe, #00f2fe, rgba(255,255,255,0.3), #667eea)", sc: "#06b6d4", gallery: ["style-thumbnails/Microsoft_Aero_glass_aesthetic_2026-04-23T08-02-02.jpg", "style-thumbnails/Windows_Aero_glass_aesthetic_g_2026-04-23T08-02-01.jpg", "style-thumbnails/Microsoft_Aero_inspired_glossy_2026-04-23T08-02-04.jpg"] },
+      { id: "vaporwave", label: "Vaporwave / 蒸汽波", en: ["vaporwave aesthetic", "retro 80s 90s", "palm trees sunset", "neon pink teal", "roman statue bust", "lo-fi chill", "digital nostalgia", "cyberpunk irony"], desc: "Vaporwave is internet culture's first great visual movement. Neon pink and teal, classical busts, palm trees, Windows 95 icons.", thumb: "style-thumbnails/Vaporwave_poster_wide__retro_8_2026-04-21T04-16-19.jpg", thumbGradient: "linear-gradient(135deg, #ff71ce, #01cdfe, #05ffa1, #b967ff)", sc: "#06b6d4", gallery: ["style-thumbnails/A_vaporwave_poster__retro_80s__2026-04-23T02-55-01.jpg", "style-thumbnails/A_vaporwave_art_poster__surrea_2026-04-23T02-55-08.jpg", "style-thumbnails/A_vaporwave_graphic_poster__ne_2026-04-23T02-55-05.jpg"] },
+      { id: "pixel-art", label: "Pixel Art / 像素艺术", en: ["pixel art style", "8-bit 16-bit", "retro gaming aesthetic", "pixel perfect", "limited palette pixel", "sprite design", "chiptune visual", "retro computer graphics"], desc: "Pixel art proves that limitation breeds creativity. Working within strict grid constraints to create entire worlds one square at a time.", thumb: "style-thumbnails/Pixel_art_poster_wide__retro_g_2026-04-21T04-16-21.jpg", thumbGradient: "linear-gradient(135deg, #222222, #444444, #666666, #888888)", sc: "#06b6d4", gallery: ["style-thumbnails/Pixel_art_poster_with_8_bit_re_2026-04-23T08-02-03.jpg", "style-thumbnails/Pixel_art_cityscape_at_night_w_2026-04-23T08-02-04.jpg", "style-thumbnails/Isometric_pixel_art_poster_sho_2026-04-23T08-02-08.jpg"] },
+
+      // === G: Sci-Fi & Punk Universes ===
+      { id: "neofuturism", label: "Neofuturism / 新未来主义", en: ["neofuturist design", "parametric architecture", "zaha hadid inspired", "flowing futuristic forms", "advanced computational design", "organic future", "dynamic parametric", "next-gen architecture"], desc: "Neofuturism is what happens when algorithms meet architecture. Zaha Hadid's flowing forms, parametric design tools.", thumb: "style-thumbnails/Neofuturistic_architecture_pos_2026-04-21T07-48-38.jpg", thumbGradient: "linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e, #0f3460)", sc: "#06b6d4", gallery: ["style-thumbnails/A_neofuturistic_poster__sleek__2026-04-23T03-06-32.jpg", "style-thumbnails/A_neofuturism_art_poster__dyna_2026-04-23T03-06-33.jpg", "style-thumbnails/A_neofuturistic_design_poster__2026-04-23T03-06-21.jpg"] },
+      { id: "atomic-punk", label: "Atomic Punk / 原子朋克", en: ["atomic punk", "1950s futurism", "googie architecture", "atom age optimism", "raygun gothic", "space age retro", "boomerang shapes", "jet age aesthetic"], desc: "Atomic Punk imagines a future as seen from 1955. Googie diners with boomerang shapes, atom symbols everywhere.", thumb: "style-thumbnails/Atomic_Punk_retro_futurism_pos_2026-04-21T04-17-15.jpg", thumbGradient: "linear-gradient(135deg, #ffeb3b, #ff9800, #2196f3, #f44336)", sc: "#06b6d4", gallery: ["style-thumbnails/Atomic_age_retro_futuristic_po_2026-04-23T08-02-51.jpg", "style-thumbnails/Atomic_punk_retro_future_poste_2026-04-23T08-02-52.jpg", "style-thumbnails/Atomic_age_diner_poster_with_r_2026-04-23T08-02-53.jpg"] },
+      { id: "steampunk", label: "Steampunk / 蒸汽朋克", en: ["steampunk aesthetic", "victorian future", "brass gears cogs", "clockwork mechanisms", "steam powered technology", "leather and copper", "inventor workshop", "alternative history 1800s"], desc: "Steampunk asks: what if the future ran on steam? Brass gears, copper pipes, leather-bound instruments, clockwork mechanisms—the Industrial Revolution reimagined with advanced technology.", thumb: "style-thumbnails/Steampunk_workshop_poster_wide_2026-04-21T04-17-12.jpg", thumbGradient: "linear-gradient(135deg, #b87333, #cd853f, #8b4513, #daa520)", sc: "#06b6d4", gallery: ["style-thumbnails/Steampunk_poster_with_Victoria_2026-04-23T08-02-54.jpg", "style-thumbnails/Steampunk_city_poster_with_bra_2026-04-23T08-02-57.jpg", "style-thumbnails/Steampunk_inventor_laboratory__2026-04-23T08-02-57.jpg"] },
+      { id: "cyberpunk", label: "Cyberpunk / 赛博朋克", en: ["cyberpunk aesthetic", "neon noir", "high tech low life", "rainy neon streets", "digital dystopia", "blade runner vibe", "neon signage", "urban decay future"], desc: "Cyberpunk is the future we were warned about. Neon signs reflecting in rain-soaked streets.", thumb: "style-thumbnails/Cyberpunk_cityscape_at_night___2026-04-21T07-16-24.jpg", thumbGradient: "linear-gradient(135deg, #0d0221, #ff0055, #00ff99, #00ccff)", sc: "#06b6d4", gallery: ["style-thumbnails/A_cyberpunk_poster__neon_lit_f_2026-04-23T02-54-07.jpg", "style-thumbnails/A_cyberpunk_art_poster__close__2026-04-23T02-54-27.jpg", "style-thumbnails/A_cyberpunk_design_poster__gli_2026-04-23T02-54-17.jpg"] },
+      { id: "wasteland-punk", label: "Wasteland / 废土朋克", en: ["wasteland aesthetic", "post-apocalyptic", "rusted metal decay", "scavenged survival", "desolate landscape", "ruined civilization", "mad max vibe", "resource scarcity design"], desc: "Wasteland aesthetic finds beauty in what's left behind. Rusted metal, repurposed debris.", thumb: "style-thumbnails/Wasteland_post_apocalyptic_pos_2026-04-21T04-18-02.jpg", thumbGradient: "linear-gradient(135deg, #8b7355, #cd853f, #556b2f, #2f4f4f)", sc: "#06b6d4", gallery: ["style-thumbnails/Wasteland_punk_post_apocalypti_2026-04-23T08-02-59.jpg", "style-thumbnails/Post_apocalyptic_wasteland_pos_2026-04-23T08-02-59.jpg", "style-thumbnails/Wasteland_punk_poster_with_rui_2026-04-23T08-03-01.jpg"] },
+      { id: "solarpunk", label: "Solarpunk / 太阳朋克", en: ["solarpunk aesthetic", "eco-futurism", "green sustainable future", "solar technology", "garden cities", "harmony with nature", "optimistic ecology", "renewable utopia"], desc: "Solarpunk is the antidote to cyberpunk's despair. Solar-powered garden cities, buildings covered in greenery.", thumb: "style-thumbnails/Solarpunk_eco_futuristic_city__2026-04-21T06-53-01.jpg", thumbGradient: "linear-gradient(135deg, #4caf50, #8bc34a, #cddc39, #81c784)", sc: "#06b6d4", gallery: ["style-thumbnails/A_solarpunk_poster__lush_green_2026-04-22T10-26-55.jpg", "style-thumbnails/A_solarpunk_poster__futuristic_2026-04-23T02-42-31.jpg", "style-thumbnails/A_solarpunk_illustration__pers_2026-04-23T02-42-30.jpg"] },
+      { id: "afrofuturism", label: "Afrofuturism / 非洲未来主义", en: ["afrofuturism design", "african diaspora future", "cosmic african aesthetic", "black sci-fi visual", "ancestral technology", "pan-african futurism", "wakanda inspired", "rhythmic geometry"], desc: "Afrofuturism reclaims the future for African diaspora cultures. Wakanda's vibranium technology, Sun Ra's cosmic jazz.", thumb: "style-thumbnails/Afrofuturism_poster_wide__cosm_2026-04-21T04-18-05.jpg", thumbGradient: "linear-gradient(135deg, #c1272d, #efb910, #1a1a2e)", sc: "#06b6d4", gallery: ["style-thumbnails/Afrofuturism_poster_with_cosmi_2026-04-23T08-03-02.jpg", "style-thumbnails/Afrofuturism_album_cover_poste_2026-04-23T08-03-05.jpg", "style-thumbnails/Afrofuturist_poster_combining__2026-04-23T08-03-05.jpg"] },
+      { id: "isometric", label: "Isometric / 等轴测", en: ["isometric design", "isometric projection", "pseudo-3d flat", "iso illustration", "technical drawing style", "miniature world", "axonometric view", "flat depth"], desc: "Isometric design creates 3D space on a 2D plane through precise 30-degree angles. Every SimCity tile shares this mathematical foundation.", thumb: "style-thumbnails/Isometric_3D_miniature_city_il_2026-04-21T06-53-03.jpg", thumbGradient: "linear-gradient(135deg, #e8e8e8, #c0c0c0, #a0a0a0, #f0f0f0)", sc: "#06b6d4", gallery: ["style-thumbnails/An_isometric_3D_poster__clean__2026-04-23T02-43-04.jpg", "style-thumbnails/An_isometric_interior_poster___2026-04-23T02-43-07.jpg", "style-thumbnails/An_isometric_tech_poster__futu_2026-04-23T02-43-07.jpg"] },
+
+      // === H: Dreamscape, Surreal & Internet Subcultures ===
+      { id: "surrealism", label: "Surrealism / 超现实主义", en: ["surrealist composition", "dream logic", "impossible scenes", "daliesque imagery", "unconscious visual", "juxtaposition of unrelated", "paranoiac-critical method", "beyond realism"], desc: "Surrealism aims to liberate the unconscious. Melting clocks, lobster telephones, giant eyes floating in skies—Dali, Magritte, and Ernst showed us that dreams contain truths waking minds can't access. Surrealist design breaks logical connections to create images that feel meaningful in ways that defy explanation.", thumb: "style-thumbnails/Surrealist_dreamscape_poster_w_2026-04-21T04-18-41.jpg", thumbGradient: "linear-gradient(135deg, #1a1a4e, #4a0080, #ff6b35, #f7c59f)", sc: "#eab308", gallery: ["style-thumbnails/Surrealist_poster_in_Salvador__2026-04-23T08-03-55.jpg", "style-thumbnails/Surrealism_poster_Rene_Magritt_2026-04-23T08-03-55.jpg", "style-thumbnails/Surrealist_poster_with_dreamli_2026-04-23T08-03-57.jpg"] },
+      { id: "dada", label: "Dadaism / 达达主义", en: ["dada design", "anti-art aesthetic", "absurdist collage", "readymade objects", "nonsense as meaning", "avant-garde rebellion", "chance operations", "radical nonsense"], desc: "Dada was art's suicide note—and also its rebirth. Founded in Zurich during WWI as a reaction against bourgeois values and the logic that produced war, Dada embraced nonsense, chance, and the readymade. Marcel Duchamp's urinal changed everything by asking: who decides what art is? Dada design carries that rebellious spirit.", thumb: "style-thumbnails/Dadaist_art_collage_poster__Da_2026-04-21T07-02-29.jpg", thumbGradient: "linear-gradient(135deg, #2c2c2c, #f0f0f0, #ff0000, #0000ff)", sc: "#eab308", gallery: ["style-thumbnails/A_dadaist_poster__absurd_colla_2026-04-23T03-03-17.jpg", "style-thumbnails/A_dada_art_poster__ready_made__2026-04-23T03-03-20.jpg", "style-thumbnails/A_dadaist_design_poster__chaot_2026-04-23T03-03-21.jpg"] },
+      { id: "dreamcore", label: "Dreamcore / 梦核", en: ["dreamcore aesthetic", "liminal dream space", "soft unsettling comfort", "nostalgic uncanny", "dreamlike familiarity", "soft focus memory", "subtle wrongness", "comfort zone distortion"], desc: "Dreamcore captures that feeling of being in a dream that feels almost right but slightly off. Familiar spaces rendered in soft focus, comforting yet unsettling, nostalgic but you can't quite place why. It's the visual language of half-remembered childhood dreams—warm colors, empty rooms, and an emotional tone between safe and scared.", thumb: "style-thumbnails/Dreamcore_liminal_dream_space__2026-04-21T04-18-39.jpg", thumbGradient: "linear-gradient(135deg, #ffd1dc, #fffacd, #e6e6fa, #f0fff0)", sc: "#eab308", gallery: ["style-thumbnails/Dreamcore_aesthetic_poster_wit_2026-04-23T08-03-56.jpg", "style-thumbnails/Dreamcore_poster_with_surreal__2026-04-23T08-04-01.jpg", "style-thumbnails/Dreamcore_fever_dream_aestheti_2026-04-23T08-04-01.jpg"] },
+      { id: "liminal-spaces", label: "Liminal Spaces / 阈限空间", en: ["liminal spaces aesthetic", "transition zones", "empty corridors", "uncanny familiar places", "backrooms vibe", "non-places", "unsettling emptiness", "in-between locations"], desc: "Liminal spaces exist in transitions—hallways, waiting areas, empty parking garages at night. They feel familiar yet wrong, populated by absence. The aesthetic has exploded online because it captures something deeply modern: the eerie experience of spaces designed for passing through, not staying, experienced without other people.", thumb: "style-thumbnails/Liminal_spaces_poster_wide__em_2026-04-21T04-18-37.jpg", thumbGradient: "linear-gradient(135deg, #c9c9c9, #e0e0e0, #a8a8a8, #d4d4d4)", sc: "#eab308", gallery: ["style-thumbnails/Liminal_space_photography_of_e_2026-04-23T08-04-03.jpg", "style-thumbnails/Liminal_space_poster_with_empt_2026-04-23T08-04-09.jpg", "style-thumbnails/Liminal_space_aesthetic_empty__2026-04-23T08-04-01.jpg"] },
+      { id: "dazecore", label: "Daze Core / 迷幻颓废", en: ["daze core aesthetic", "exhausted surrealism", "burnout beauty", "hazy melancholy", "faded saturation", "dreamy exhaustion", "gentle decay", "soft apocalypse"], desc: "Dazecore is burnout made beautiful. Overexposed photos that feel like memories fading, colors washed out from too much screen time, a gentle surrender to exhaustion. It's not depression exactly—more like the visual equivalent of lying on the floor at 3pm on a Sunday, staring at the ceiling, feeling nothing strongly enough to move.", thumb: "style-thumbnails/Daze_Core_exhausted_surrealism_2026-04-21T06-53-15.jpg", thumbGradient: "linear-gradient(135deg, #dda0dd, #d8bfd8, #e6e6fa, #f5f5dc)", sc: "#eab308", gallery: ["style-thumbnails/Dazecore_aesthetic_photograph__2026-04-24T03-15-48.jpg", "style-thumbnails/Dazecore_aesthetic__faded_wash_2026-04-24T03-15-52.jpg", "style-thumbnails/Dazecore_still_life__a_tired_m_2026-04-24T03-15-52.jpg"] },
+
+      // === I: Natural, Oriental & Lifestyle ===
+      { id: "wabi-sabi", label: "Wabi-Sabi / 侘寂", en: ["wabi sabi aesthetic", "imperfect beauty", "aged patina", "weathered textures", "asymmetric natural", "rustic simplicity", "acceptance of transience", "humble elegance"], desc: "Wabi-Sabi is Japan's profound acceptance of imperfection. Cracked ceramics repaired with gold (kintsugi), weathered wood, moss-covered stones—beauty that acknowledges aging, asymmetry, and the inevitable passage of time. In design, Wabi-Sabi offers relief from perfectionism: rough edges, natural materials, and compositions that breathe.", thumb: "style-thumbnails/Wabi_Sabi_Japanese_aesthetic_p_2026-04-21T04-19-22.jpg", thumbGradient: "linear-gradient(135deg, #8b7355, #c4a574, #e8dcc8, #6b5344)", sc: "#22c55e", gallery: ["style-thumbnails/A_wabi_sabi_poster__imperfect__2026-04-23T03-07-10.jpg", "style-thumbnails/A_wabi_sabi_art_poster__minima_2026-04-23T03-07-14.jpg", "style-thumbnails/A_wabi_sabi_design_poster__abs_2026-04-23T03-07-48.jpg"] },
+      { id: "scandinavian", label: "Scandinavian / 北欧风", en: ["scandinavian design", "nordic minimal", "hygge coziness", "natural light priority", "functional beauty", "light woods", "clean lines warm", "livable minimalism"], desc: "Scandinavian design makes minimalism livable. Where international style can feel cold, Nordic design adds warmth through natural materials, light woods, cozy textiles, and the Danish concept of hygge—inescapable coziness. It's minimalism you'd actually want to live in: clean, functional, but never sterile.", thumb: "style-thumbnails/Scandinavian_Nordic_minimalist_2026-04-21T06-53-52.jpg", thumbGradient: "linear-gradient(135deg, #f5f5f0, #e0ddd0, #c9c4b0, #f0ede0)", sc: "#22c55e", gallery: ["style-thumbnails/A_Scandinavian_minimalist_post_2026-04-23T02-44-18.jpg", "style-thumbnails/A_Scandinavian_nature_poster___2026-04-23T02-44-20.jpg", "style-thumbnails/A_Scandinavian_design_poster___2026-04-23T02-44-23.jpg"] },
+      { id: "new-chinese", label: "New Chinese / 新中式", en: ["new chinese style", "contemporary chinese", "modern oriental", "ink elements updated", "traditional reinvented", "eastern modern fusion", "red and gold subtle", "chinese luxury contemporary"], desc: "New Chinese design bridges five millennia of culture with contemporary aesthetics. Traditional motifs—ink wash, lattice screens, jade tones—are reinterpreted through modern materials and proportions. Not reproduction but evolution: Chinese visual language speaking fluently about the present while honoring the past.", thumb: "style-thumbnails/New_Chinese_contemporary_desig_2026-04-21T07-46-39.jpg", thumbGradient: "linear-gradient(135deg, #c41e3a, #d4af37, #1a1a2e, #f5f0e8)", sc: "#22c55e", gallery: [] },
+      { id: "tropical", label: "Tropical / 热带风情", en: ["tropical aesthetic", "lush botanical", "palm leaf pattern", "vibrant greens", "exotic paradise", "jungle print", "vacation vibes", "warm climate design"], desc: "Tropical design brings vacation energy to everyday visuals. Palm fronds, lush botanical illustrations, vibrant greens warmed by golden sunlight, patterns borrowed from jungle foliage. It's escapist by nature—looking at tropical design should make you hear ocean waves and feel imaginary salt air on your skin.", thumb: "style-thumbnails/Tropical_botanical_poster_desi_2026-04-21T07-47-21.jpg", thumbGradient: "linear-gradient(135deg, #228b22, #32cd32, #ffd700, #ff6347)", sc: "#22c55e", gallery: ["style-thumbnails/A_tropical_aesthetic_poster__l_2026-04-23T03-05-00.jpg", "style-thumbnails/A_tropical_design_poster__colo_2026-04-23T03-05-04.jpg", "style-thumbnails/A_tropical_poster__sunset_beac_2026-04-23T03-05-05.jpg"] },
+      { id: "glassmorphism", label: "Glassmorphism / 玻璃态", en: ["glassmorphism design", "frosted glass effect", "translucent layers", "backdrop blur", "depth through transparency", "apple big sur style", "layered glass cards", "transparent ui elements"], desc: "Glassmorphism is frosted glass brought to screen design. Translucent backgrounds with backdrop-blur, subtle white borders, layered depth—Apple's Big Sur update made it famous, and it spread fast. The challenge is doing it well: enough contrast for readability, enough subtlety for elegance, and clear visual hierarchy despite everything being see-through.", thumb: "style-thumbnails/Glassmorphism_UI_design_poster_2026-04-23T08-05-34.jpg", thumbGradient: "linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05), rgba(255,255,255,0.1))", sc: "#22c55e", gallery: ["style-thumbnails/Glassmorphism_UI_design_poster_2026-04-23T08-05-34.jpg", "style-thumbnails/Glassmorphism_design_with_laye_2026-04-23T08-05-32.jpg", "style-thumbnails/Glassmorphism_UI_concept_with__2026-04-23T08-05-38.jpg"] },
+      { id: "flat-2.0", label: "Flat Design 2.0 / 扁平2.0", en: ["flat design 2.0", "material design inspired", "subtle depth flat", "semi-flat elements", "soft shadows", "clean vector style", "google material influence", "post-flat evolution"], desc: "Flat 2.0 learned from Flat 1.0's mistakes. Original flat design stripped away too much—users couldn't tell what was clickable. Version two keeps the clean vector aesthetic but adds subtle depth: soft shadows, gentle elevation hints, micro-interactions. It's flat that knows when to stop being flat.", thumb: "style-thumbnails/Flat_Design_2_0_poster_wide__G_2026-04-21T04-19-59.jpg", thumbGradient: "linear-gradient(135deg, #4285f4, #ea4335, #fbbc04, #34a853)", sc: "#22c55e", gallery: ["style-thumbnails/Flat_2_0_design_poster_with_fl_2026-04-23T08-05-40.jpg", "style-thumbnails/Flat_2_0_illustration_poster_w_2026-04-23T08-05-39.jpg", "style-thumbnails/Flat_2_0_corporate_illustratio_2026-04-23T08-05-38.jpg"] },
+      { id: "diffuse-light", label: "Diffuse Glow / 弥散光", en: ["diffuse glow effect", "soft light leak", "ambient illumination", "gentle radiance", "ethereal lighting", "soft color bloom", "atmospheric haze", "dreamy ambient light"], desc: "Diffuse glow surrounds subjects with impossible softness—light that seems to emanate from nowhere and everywhere. Color bleeds gently beyond its boundaries, creating a halo effect that feels both photographic and painterly. It's the visual equivalent of a pleasant drowsiness: warm, enveloping, slightly unreal.", thumb: "style-thumbnails/Diffuse_glow_ethereal_lighting_2026-04-21T07-48-00.jpg", thumbGradient: "linear-gradient(135deg, #ffeaa7, #fd79a8, #a29bfe, #74b9ff, transparent)", sc: "#22c55e", gallery: ["style-thumbnails/A_soft_diffuse_glow_poster__et_2026-04-23T03-05-44.jpg", "style-thumbnails/A_diffuse_glow_art_poster__sof_2026-04-23T03-05-41.jpg", "style-thumbnails/A_soft_glow_poster__luminous_l_2026-04-23T03-05-44.jpg"] },
+      { id: "psychedelic-60s", label: "Psychedelic 1960s / 迷幻60s", en: ["1960s psychedelic", "trippy visuals", "kaleidoscope patterns", "swirling colors", "concert poster style", "underground comix", "acid trip art", "hippie graphics"], desc: "1960s psychedelia pushed color and form to their limits. Wes Wilson's melting concert posters, Peter Max's cosmic imagery, album covers that seemed to move while you stared at them. Swirling typography, hyper-saturated colors, kaleidoscope patterns—it was visual art designed to replicate the consciousness-expanding experiences of the era.", thumb: "style-thumbnails/Psychedelic_1960s_poster_wide__2026-04-21T04-19-56.jpg", thumbGradient: "linear-gradient(135deg, #ff00ff, #00ffff, #ffff00, #ff0000, #00ff00)", sc: "#22c55e", gallery: ["style-thumbnails/Psychedelic_1960s_rock_concert_2026-04-23T08-05-40.jpg", "style-thumbnails/Psychedelic_60s_poster_with_tr_2026-04-23T08-05-42.jpg", "style-thumbnails/Psychedelic_1960s_Grateful_Dea_2026-04-23T08-05-44.jpg"] },
+    ]
+  },
+
+  "painting-styles": {
+    id: "painting-styles",
+    labelCN: "绘画表现风格 — 29 种风格",
+    labelEN: "Painting Styles",
+    icon: "🖌️",
+    color: "#f97316",
+    options: [
+      { id: "oil-painting", label: "Oil Painting / 油画", en: ["oil painting style", "impasto brushwork", "rich pigment", "canvas texture", "classic oil technique", "blended colors", "fine art painting"], desc: "Traditional oil painting with rich pigments, visible brushwork, and centuries of artistic heritage.", thumb: "style-thumbnails/Classical_oil_painting_on_canv_2026-04-21T09-11-44.jpg", thumbGradient: "linear-gradient(135deg, #8b4513, #d2691e, #deb887)", sc: "#f97316", gallery: ["style-thumbnails/Classical_oil_painting_masterp_2026-04-23T07-08-37.jpg", "style-thumbnails/Classical_oil_painting_of_a_lu_2026-04-23T07-08-37.jpg", "style-thumbnails/Oil_painting_still_life_with_f_2026-04-23T07-08-39.jpg"] },
+      { id: "watercolor", label: "Watercolor / 水彩画", en: ["watercolor painting", "wet-on-wet", "transparent washes", "pigment blooming", "paper texture visible", "fluid color blending", "delicate strokes"], desc: "Fluid watercolor technique with transparent washes and organic color bleeding on textured paper.", thumb: "style-thumbnails/Delicate_watercolor_painting_o_2026-04-21T09-12-28.jpg", thumbGradient: "linear-gradient(135deg, #87ceeb, #98fb98, #ffb6c1)", sc: "#f97316", gallery: ["style-thumbnails/Delicate_watercolor_painting_o_2026-04-23T07-09-15.jpg", "style-thumbnails/Watercolor_landscape_painting__2026-04-23T07-09-19.jpg", "style-thumbnails/Watercolor_botanical_illustrat_2026-04-23T07-09-16.jpg"] },
+      { id: "digital-paint", label: "Digital Painting / 数字绘画", en: ["digital painting", "procreate style", "smooth gradients", "precise control", "layered digital art", "clean rendering", "modern digital illustration"], desc: "Clean digital painting with smooth gradients, precise control, and modern rendering techniques.", thumb: "style-thumbnails/Digital_painting_artwork__smoo_2026-04-21T09-14-03.jpg", thumbGradient: "linear-gradient(135deg, #667eea, #764ba2)", sc: "#f97316", gallery: ["style-thumbnails/Digital_painting_character_por_2026-04-23T07-10-05.jpg", "style-thumbnails/Digital_painting_fantasy_lands_2026-04-23T07-09-57.jpg", "style-thumbnails/Digital_painting_artwork_of_a__2026-04-23T07-09-57.jpg"] },
+      { id: "ink-wash", label: "Ink Wash / 水墨画", en: ["ink wash painting", "sumi-e", "calligraphic brush", "monochrome ink", "eastern ink art", "expressive strokes", "negative space mastery"], desc: "East Asian ink wash painting emphasizing brushwork, spirit resonance, and elegant negative space.", thumb: "style-thumbnails/Chinese_ink_wash_painting_on_r_2026-04-21T09-14-56.jpg", thumbGradient: "linear-gradient(135deg, #333, #666, #999, #ccc)", sc: "#f97316", gallery: ["style-thumbnails/Chinese_ink_wash_painting_post_2026-04-23T07-10-48.jpg", "style-thumbnails/Traditional_Chinese_ink_wash_p_2026-04-23T07-10-51.jpg", "style-thumbnails/Chinese_ink_wash_painting_of_a_2026-04-23T07-10-52.jpg"] },
+      { id: "gouache", label: "Gouache / 不透明水彩", en: ["gouache painting", "opaque watercolor", "flat color areas", "matte finish", "illustrative gouache", "bold opaque strokes"], desc: "Opaque watercolor technique with matte, flat color coverage perfect for illustrations.", thumb: "style-thumbnails/Gouache_painting_artwork__opaq_2026-04-21T09-15-37.jpg", thumbGradient: "linear-gradient(135deg, #e76f51, #f4a261, #2a9d8f)", sc: "#f97316", gallery: ["style-thumbnails/Gouache_painting_poster_design_2026-04-23T07-11-31.jpg", "style-thumbnails/Gouache_still_life_painting_of_2026-04-23T07-11-33.jpg", "style-thumbnails/Gouache_painted_illustration_o_2026-04-23T07-11-31.jpg"] },
+      { id: "portrait-photo", label: "Portrait Photo / 人像摄影", en: ["portrait photography style", "photorealistic painting", "hyperrealistic skin", "studio lighting portrait", "photo-realistic art"], desc: "Photorealistic portrait painting capturing every detail of human expression and skin texture.", thumb: "style-thumbnails/Portrait_photography_style_pai_2026-04-21T09-16-20.jpg", thumbGradient: "linear-gradient(135deg, #4a4a4a, #8b7355, #d4af37)", sc: "#f97316", gallery: ["style-thumbnails/Fashion_magazine_cover_portrai_2026-04-23T07-12-11.jpg", "style-thumbnails/Professional_portrait_photogra_2026-04-23T07-12-14.jpg", "style-thumbnails/Black_and_white_fine_art_portr_2026-04-23T07-12-12.jpg"] },
+      { id: "cinematic", label: "Cinematic / 电影写真", en: ["cinematic still", "movie frame aesthetic", "film grain", "teal orange grading", "dramatic lighting scene", "wide angle composition"], desc: "Cinematic movie still quality with dramatic lighting, film grain, and narrative atmosphere.", thumb: "style-thumbnails/Cinematic_movie_still_painting_2026-04-21T09-17-06.jpg", thumbGradient: "linear-gradient(135deg, #0f172a, #1e3a5f, #f59e0b)", sc: "#f97316", gallery: ["style-thumbnails/Cinematic_movie_poster_design__2026-04-23T07-12-52.jpg", "style-thumbnails/Cinematic_film_still_of_a_lone_2026-04-23T07-12-53.jpg", "style-thumbnails/Cinematic_desert_landscape_sce_2026-04-23T07-12-49.jpg"] },
+      { id: "chinese-style", label: "Chinese Style / 中国风", en: ["Chinese traditional painting", "oriental figurative", "gongbi fine-line", "classical Chinese beauty", "hanfu silk robes", "jade ornament detail"], desc: "Classical Chinese figure painting with delicate gongbi technique, traditional beauty in hanfu robes.", thumb: "style-thumbnails/Chinese_traditional_figure_pai_2026-04-21T09-17-42.jpg", thumbGradient: "linear-gradient(135deg, #c41e3a, #d4af37, #1a1a2e)", sc: "#f97316", gallery: ["style-thumbnails/Traditional_Chinese_guofeng_po_2026-04-23T07-13-34.jpg", "style-thumbnails/Chinese_guofeng_illustration_o_2026-04-23T07-13-32.jpg", "style-thumbnails/Chinese_national_style_guofeng_2026-04-23T07-13-37.jpg"] },
+      { id: "anime", label: "Anime / 动漫", en: ["anime illustration", "cel shaded style", "large expressive eyes", "flowing hair dynamic", "manga art style", "vibrant anime colors"], desc: "Japanese anime illustration style with cel-shading, large expressive eyes, and dynamic energy.", thumb: "style-thumbnails/Japanese_anime_illustration_st_2026-04-21T09-20-09.jpg", thumbGradient: "linear-gradient(135deg, #ff6b9d, #ffa07a, #87ceeb)", sc: "#f97316", gallery: ["style-thumbnails/Anime_movie_poster_design_in_M_2026-04-23T07-14-18.jpg", "style-thumbnails/Modern_Japanese_anime_illustra_2026-04-23T07-14-17.jpg", "style-thumbnails/Anime_character_illustration_o_2026-04-23T07-14-17.jpg"] },
+      { id: "pixel-art", label: "Pixel Art / 像素风格", en: ["pixel art style", "8-bit retro game", "16-bit sprite art", "visible square pixels", "limited palette pixel", "dithering shading technique"], desc: "Retro pixel art with visible square pixels, limited color palette, and nostalgic game aesthetic.", thumb: "style-thumbnails/Pixel_art_illustration_in_retr_2026-04-21T09-20-54.jpg", thumbGradient: "linear-gradient(135deg, #2d3436, #636e72, #00b894)", sc: "#f97316", gallery: ["style-thumbnails/Pixel_art_poster_with_8_bit_re_2026-04-23T08-02-03.jpg", "style-thumbnails/Pixel_art_cityscape_at_night_w_2026-04-23T08-02-04.jpg", "style-thumbnails/Isometric_pixel_art_poster_sho_2026-04-23T08-02-08.jpg"] },
+      { id: "neon-glow", label: "Neon Glow / 荧光绘画", en: ["neon fluorescent glow", "cyberpunk light paint", "luminous acrylic", "black light art", "glowing pigment effect", "electric neon colors"], desc: "Vibrant fluorescent painting with glowing neon colors popping against dark backgrounds.", thumb: "style-thumbnails/Neon_fluorescent_glow_painting_2026-04-21T09-22-04.jpg", thumbGradient: "linear-gradient(135deg, #ff00ff, #00ffff, #ffff00, #000000)", sc: "#f97316", gallery: ["style-thumbnails/Neon_glow_poster_design_with_g_2026-04-23T07-15-36.jpg", "style-thumbnails/Neon_sign_illustration_of_a_tr_2026-04-23T07-15-35.jpg", "style-thumbnails/Hong_Kong_street_night_with_ne_2026-04-23T07-16-49.jpg"] },
+      { id: "colored-pencil", label: "Colored Pencil / 彩铅画", en: ["colored pencil drawing", "layered pencil strokes", "burnished smooth areas", "hyper-realistic pencil", "cross-hatching shading", "rich pencil pigments"], desc: "Detailed colored pencil artwork showing individual stroke layering and rich saturated pigments.", thumb: "style-thumbnails/Colored_pencil_drawing_artwork_2026-04-21T09-25-23.jpg", thumbGradient: "linear-gradient(135deg, #e74c3c, #f39c12, #27ae60, #3498db)", sc: "#f97316", gallery: ["style-thumbnails/Colored_pencil_illustration_po_2026-04-23T07-17-27.jpg", "style-thumbnails/Colored_pencil_drawing_of_a_cu_2026-04-23T07-17-28.jpg", "style-thumbnails/Botanical_colored_pencil_illus_2026-04-23T07-17-32.jpg"] },
+      { id: "hand-drawn", label: "POP Mart / 泡泡玛特", en: ["POP MART style", "designer toy art", "blind box figure", "vinyl toy kawaii", "collectible art toy", "Molly Dimoo style", "oversized head cute character"], desc: "Trendy designer vinyl toy aesthetic inspired by POP MART blind box culture. Cute oversized-head characters with big expressive eyes, smooth glossy finish in soft pastel colors, collectible art toy design that bridges fine art and pop culture.", thumb: "style-thumbnails/POP_MART_style_designer_toy_ar_2026-04-21T10-11-24.jpg", thumbGradient: "linear-gradient(135deg, #fd79a8, #fdcb6e, #6c5ce7)", sc: "#f97316", gallery: ["style-thumbnails/POP_MART_blind_box_vinyl_toy_f_2026-04-23T07-34-05.jpg", "style-thumbnails/Designer_vinyl_toy_in_Molly_Di_2026-04-23T07-34-04.jpg", "style-thumbnails/POP_MART_style_blind_box_toy_c_2026-04-23T07-34-02.jpg"] },
+      { id: "children-book", label: "Children Book / 儿童绘本", en: ["children book illustration", "whimsical storybook art", "soft rounded shapes", "gentle pastel palette", "playful innocent style", "picture book quality"], desc: "Charming children book illustration with whimsical shapes, gentle colors, and innocent storytelling vibe.", thumb: "style-thumbnails/Children_book_illustration_sty_2026-04-21T09-29-13.jpg", thumbGradient: "linear-gradient(135deg, #fdcb6e, #ffeaa7, #fab1a0, #74b9ff)", sc: "#f97316", gallery: ["style-thumbnails/Children_book_cover_illustrati_2026-04-23T07-18-58.jpg", "style-thumbnails/Children_picture_book_illustra_2026-04-23T07-18-50.jpg", "style-thumbnails/Children_storybook_page_with_a_2026-04-23T07-18-56.jpg"] },
+      { id: "abstract", label: "Abstract / 抽象", en: ["abstract expressionism", "gestural brushstrokes", "action painting", "emotional raw art", "impasto texture layers", "non-representational art"], desc: "Bold abstract expressionist painting with energetic gestural brushstrokes and emotional intensity.", thumb: "style-thumbnails/Abstract_expressionist_paintin_2026-04-21T09-29-50.jpg", thumbGradient: "linear-gradient(135deg, #c0392b, #e74c3c, #f39c12, #2980b9)", sc: "#f97316", gallery: ["style-thumbnails/Abstract_art_exhibition_poster_2026-04-23T07-19-38.jpg", "style-thumbnails/Abstract_expressionist_paintin_2026-04-23T07-19-37.jpg", "style-thumbnails/Abstract_geometric_composition_2026-04-23T07-19-40.jpg"] },
+      { id: "pen-ink", label: "Pen & Ink / 锐笔插画", en: ["pen and ink drawing", "fine line illustration", "cross-hatching detail", "technical pen work", "intricate linework", "botanical ink drawing"], desc: "Precise pen and ink line art with intricate hatching, varying line weights, and clean detail.", thumb: "style-thumbnails/Sharp_pen_and_ink_line_art_ill_2026-04-21T09-30-35.jpg", thumbGradient: "linear-gradient(135deg, #1a1a2e, #2d3436, #636e72)", sc: "#f97316", gallery: ["style-thumbnails/Pen_and_ink_architectural_illu_2026-04-23T07-20-18.jpg", "style-thumbnails/Pen_and_ink_sketch_drawing_of__2026-04-23T07-20-18.jpg", "style-thumbnails/Pen_and_ink_botanical_illustra_2026-04-23T07-20-19.jpg"] },
+      { id: "2d-anime", label: "2D Anime / 二次元", en: ["2D anime illustration", "retro cel animation", "flat color anime", "classic manga panel", "2D character design"], desc: "Classic 2D anime illustration with retro cel-shading, warm gradients, and dreamy atmosphere.", thumb: "style-thumbnails/Anime_2D_illustration_with_ret_2026-04-21T09-31-18.jpg", thumbGradient: "linear-gradient(135deg, #fd79a8, #fdcb6e, #6c5ce7)", sc: "#f97316", gallery: ["style-thumbnails/2D_anime_style_poster_for_a_fa_2026-04-23T07-20-58.jpg", "style-thumbnails/2D_anime_illustration_of_multi_2026-04-23T07-20-58.jpg", "style-thumbnails/2D_anime_artwork_of_a_magical__2026-04-23T07-20-59.jpg"] },
+      { id: "ukiyo-e", label: "Ukiyo-e / 浮世绘", en: ["ukiyo-e woodblock print", "Japanese printmaking", "Hokusai wave style", "Edo period flat colors", "bold woodcut lines", "traditional washi paper"], desc: "Traditional Japanese ukiyo-e woodblock print with bold flat colors and fine line details.", thumb: "style-thumbnails/Ukiyo_e_Japanese_woodblock_pri_2026-04-21T09-31-53.jpg", thumbGradient: "linear-gradient(135deg, #1e3a5f, #3b82f6, #ffffff, #dc2626)", sc: "#f97316", gallery: ["style-thumbnails/Japanese_ukiyo_e_woodblock_pri_2026-04-23T07-21-40.jpg", "style-thumbnails/Ukiyo_e_woodblock_print_of_an__2026-04-23T07-21-41.jpg", "style-thumbnails/Japanese_ukiyo_e_print_of_a_sa_2026-04-23T07-21-42.jpg"] },
+      { id: "woodcut", label: "Woodcut / 版画", en: ["woodcut print", "relief printing", "carved wood texture", "bold black lines", "expressionist print", "graphic wood block"], desc: "Traditional woodcut print with bold carved lines, stark contrast, and raw graphic power.", thumb: "style-thumbnails/Woodcut_print_artwork__traditi_2026-04-21T09-32-36.jpg", thumbGradient: "linear-gradient(135deg, #2c1810, #5c4033, #d4a574)", sc: "#f97316", gallery: ["style-thumbnails/Woodcut_print_poster__bold_bla_2026-04-23T07-22-23.jpg", "style-thumbnails/Traditional_woodcut_illustrati_2026-04-23T07-22-22.jpg", "style-thumbnails/Expressionist_woodcut_print_of_2026-04-23T07-22-18.jpg"] },
+      { id: "monet", label: "Monet / 莫奈", en: ["Claude Monet style", "Impressionist oil painting", "light and atmosphere capture", "loose visible brushstrokes", "en plein air technique", "pastel impressionist palette"], desc: "Monet-inspired Impressionist oil painting with soft visible brushstrokes capturing light on water.", thumb: "style-thumbnails/Claude_Monet_impressionist_oil_2026-04-21T09-33-22.jpg", thumbGradient: "linear-gradient(135deg, #74b9ff, #81ecec, #a29bfe, #ffeaa7)", sc: "#f97316", gallery: ["style-thumbnails/Monet_impressionist_painting_p_2026-04-23T07-23-08.jpg", "style-thumbnails/Impressionist_oil_painting_of__2026-04-23T07-23-04.jpg", "style-thumbnails/Monet_style_impressionist_pain_2026-04-23T07-23-04.jpg"] },
+      { id: "van-gogh", label: "Van Gogh / 梵高", en: ["Vincent Van Gogh style", "Post-Impressionist swirling", "thick impasto brushwork", "turbulent emotional strokes", "vibrant starry colors", "expressive mark-making"], desc: "Van Gogh inspired Post-Impressionist painting with iconic swirling brushstrokes and vivid emotion.", thumb: "style-thumbnails/Vincent_Van_Gogh_post_impressi_2026-04-21T09-34-20.jpg", thumbGradient: "linear-gradient(135deg, #0c2461, #1e3799, #f39c12, #e74c3c)", sc: "#f97316", gallery: ["style-thumbnails/Van_Gogh_style_poster_painting_2026-04-23T07-23-47.jpg", "style-thumbnails/Van_Gogh_style_painting_of_sun_2026-04-23T07-23-59.jpg", "style-thumbnails/Van_Gogh_style_wheat_field_lan_2026-04-23T07-23-47.jpg"] },
+      { id: "baroque", label: "Baroque / 古典", en: ["Baroque oil painting", "dramatic chiaroscuro", "divine golden light", "theatrical composition", "rich deep colors", "classical religious art"], desc: "Grand Baroque oil painting with dramatic golden light, deep shadows, and theatrical divine atmosphere.", thumb: "style-thumbnails/Baroque_oil_painting_masterpie_2026-04-21T09-36-41.jpg", thumbGradient: "linear-gradient(135deg, #1a0a00, #8b4513, #ffd700, #800020)", sc: "#f97316", gallery: ["style-thumbnails/Baroque_style_museum_exhibitio_2026-04-23T07-24-43.jpg", "style-thumbnails/Baroque_oil_painting_of_ornate_2026-04-23T07-24-36.jpg", "style-thumbnails/Baroque_style_mythology_scene__2026-04-23T07-25-18.jpg"] },
+      { id: "retro-anime", label: "Retro Anime / 复古动漫", en: ["retro 90s anime", "vintage cel art", "VHS tape aesthetic", "nostalgic anime era", "classic anime key visual", "warm film grain anime"], desc: "Nostalgic 1990s retro anime illustration with vintage cel-shaded warmth and classic character design.", thumb: "style-thumbnails/Retro_90s_anime_illustration___2026-04-21T09-59-00.jpg", thumbGradient: "linear-gradient(135deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3)", sc: "#f97316", gallery: ["style-thumbnails/1990s_retro_anime_poster__nost_2026-04-23T07-25-57.jpg", "style-thumbnails/80s_retro_anime_illustration_w_2026-04-23T07-25-59.jpg", "style-thumbnails/90s_anime_city_pop_art_style_i_2026-04-23T07-25-57.jpg"] },
+      { id: "picture-book", label: "Picture Book / 绘本", en: ["picture book illustration", "storybook art", "whimsical narrative art", "charming detailed scenes", "narrative illustration style", "children literature art"], desc: "Beautiful picture book illustration with charming narrative scenes and detailed storytelling through images.", thumb: "style-thumbnails/Picture_book_illustration__bea_2026-04-21T10-01-50.jpg", thumbGradient: "linear-gradient(135deg, #55efc4, #81ecec, #ffeaa7, #fab1a0)", sc: "#f97316", gallery: ["style-thumbnails/Modern_picture_book_cover_illu_2026-04-23T07-26-40.jpg", "style-thumbnails/Editorial_illustration_for_a_m_2026-04-23T07-26-36.jpg", "style-thumbnails/Contemporary_picture_book_illu_2026-04-23T07-26-36.jpg"] },
+      { id: "hk-comic", label: "HK Comic / 港风动漫", en: ["Hong Kong manhua", "dynamic comic action", "bold speed lines", "intense fight poses", "90s HK manga style", "urban action comic"], desc: "Dynamic Hong Kong comic style with bold action lines, intense energy effects, and urban drama.", thumb: "style-thumbnails/Hong_Kong_comic_style_illustra_2026-04-21T09-19-26.jpg", thumbGradient: "linear-gradient(135deg, #c0392b, #e74c3c, #f1c40f, #2c3e50)", sc: "#f97316", gallery: ["style-thumbnails/Hong_Kong_manhua_comic_book_co_2026-04-23T07-27-19.jpg", "style-thumbnails/Hong_Kong_manhua_style_illustr_2026-04-23T07-27-21.jpg", "style-thumbnails/Hong_Kong_style_martial_arts_c_2026-04-23T07-27-20.jpg"] },
+      { id: "landscape", label: "Landscape / 风景", en: ["landscape painting", "scenic vista art", "natural panorama", "atmospheric depth", "outdoor plein air", "nature scenery painting"], desc: "Beautiful landscape painting capturing natural scenery with atmospheric depth and light.", thumb: "style-thumbnails/Scenic_landscape_painting_with_2026-04-21T10-18-27.jpg", thumbGradient: "linear-gradient(135deg, #27ae60, #2ecc71, #f1c40f, #3498db)", sc: "#f97316", gallery: ["style-thumbnails/National_park_travel_poster_wi_2026-04-23T07-28-21.jpg", "style-thumbnails/Classical_landscape_painting_o_2026-04-23T07-28-20.jpg", "style-thumbnails/Landscape_photography_poster_o_2026-04-23T07-28-19.jpg"] },
+      { id: "cartoon", label: "Cartoon / 卡通", en: ["cartoon illustration", "fun bold outlines", "exaggerated features", "cheerful playful art", "bright primary colors", "comic character style"], desc: "Fun cartoon style with bold outlines, exaggerated features, and cheerful bright colors.", thumb: "style-thumbnails/Cartoon_character_poster_desig_2026-04-21T09-08-46.jpg", thumbGradient: "linear-gradient(135deg, #e74c3c, #f39c12, #2ecc71, #3498db)", sc: "#f97316", gallery: ["style-thumbnails/Vintage_cartoon_poster_design__2026-04-23T07-29-12.jpg", "style-thumbnails/Modern_cartoon_illustration_of_2026-04-23T07-29-10.jpg", "style-thumbnails/Cartoon_style_illustration_of__2026-04-23T07-29-13.jpg"] },
+      { id: "3d-render", label: "3D Render / 3D渲染", en: ["3D rendered art", "CGI glossy surfaces", "ray traced reflections", "ambient occlusion lighting", "smooth digital 3D", "modern CGI aesthetic"], desc: "Sleek 3D rendered art with glossy reflections, soft ambient lighting, and smooth digital perfection.", thumb: "style-thumbnails/3D_rendered_abstract_geometric_2026-04-21T10-21-40.jpg", thumbGradient: "linear-gradient(135deg, #a29bfe, #6c5ce7, #fd79a8, #fdcb6e)", sc: "#f97316", gallery: ["style-thumbnails/Modern_3D_render_product_poste_2026-04-23T07-30-00.jpg", "style-thumbnails/3D_rendered_cute_character_in__2026-04-23T07-29-56.jpg", "style-thumbnails/3D_rendered_abstract_geometric_2026-04-23T07-29-58.jpg"] },
+      { id: "cg-animation", label: "CG Animation / CG动画", en: ["CG animation style", "computer generated art", "Pixar-like rendering", "subsurface scattering", "animated film quality", "3D animated aesthetic"], desc: "High-quality CG animation art style with Pixar-level rendering and animated film polish.", thumb: "style-thumbnails/CG_animation_art_style__high_q_2026-04-21T10-00-12.jpg", thumbGradient: "linear-gradient(135deg, #00b894, #00cec9, #0984e3, #6c5ce7)", sc: "#f97316", gallery: ["style-thumbnails/Pixar_style_CG_animation_movie_2026-04-23T07-30-39.jpg", "style-thumbnails/Disney_Pixar_style_3D_animated_2026-04-23T07-30-42.jpg", "style-thumbnails/DreamWorks_style_CG_animation__2026-04-23T07-30-37.jpg"] },
+    ]
+  },
+
+  "composition": {
+    id: "composition",
+    labelCN: "构图法则 — 20 种规则",
+    labelEN: "Composition Rules",
+    icon: "📐",
+    color: "#3b82f6",
+    options: [
+      { id: "rule-thirds", label: "Rule of Thirds / 三分法", en: ["rule of thirds composition", "intersection points", "balanced frame division", "off-center subject placement"], desc: "Divide your frame into a 3×3 grid; place key elements along lines or at intersections for natural visual balance.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T02-49-12.jpg", thumbGradient: "linear-gradient(135deg, #1e3a5f, #3b82f6, #93c5fd)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_beautiful_landscape_photogra_2026-04-22T04-56-06.jpg",
+        "style-thumbnails/A_stunning_portrait_photograph_2026-04-22T04-56-40.jpg",
+        "style-thumbnails/An_impressive_architecture_pho_2026-04-22T04-55-51.jpg"
+      ] },
+      { id: "center-point", label: "Center Point / 中心焦点", en: ["center composition", "central focal point", "dominant subject middle", "symmetrical focus placement"], desc: "Place the main subject dead center for maximum impact and formal authority.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-02-45.jpg", thumbGradient: "linear-gradient(135deg, #7c2d12, #ea580c, #fb923c)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_powerful_portrait_photograph_2026-04-22T04-56-41.jpg",
+        "style-thumbnails/A_breathtaking_architecture_ph_2026-04-22T04-56-40.jpg",
+        "style-thumbnails/A_striking_nature_photograph_w_2026-04-22T04-56-45.jpg"
+      ] },
+      { id: "symmetry", label: "Symmetry / 对称构图", en: ["symmetrical composition", "mirror image balance", "central axis alignment", "formal balanced layout"], desc: "Create mirror-image balance around a central vertical or horizontal axis for powerful, formal compositions.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-03-33.jpg", thumbGradient: "linear-gradient(135deg, #374151, #6b7280, #9ca3af)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_breathtaking_perfectly_symme_2026-04-22T04-57-16.jpg",
+        "style-thumbnails/A_stunning_nature_reflection_s_2026-04-22T04-57-33.jpg",
+        "style-thumbnails/A_creative_symmetrical_portrai_2026-04-22T04-57-24.jpg"
+      ] },
+      { id: "frame-in-frame", label: "Frame in Frame / 框中框", en: ["frame within frame", "natural framing device", "window door archway", "layered enclosure composition"], desc: "Use doors, windows, arches, trees, or any environmental element to create a frame within your frame—it adds depth, focuses attention, and creates a natural boundary that feels like peeking into a scene.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-04-18.jpg", thumbGradient: "linear-gradient(135deg, #4a3728, #8b6914, #daa520)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_beautiful_natural_frame_in_f_2026-04-22T04-57-23.jpg",
+        "style-thumbnails/An_elegant_architectural_frame_2026-04-22T04-57-26.jpg",
+        "style-thumbnails/A_gorgeous_nature_tunnel_frame_2026-04-22T04-57-27.jpg"
+      ] },
+      { id: "negative-space", label: "Negative Space / 留白构图", en: ["negative space dominance", "empty area breathing room", "minimal subject isolation", "vast emptiness emphasis"], desc: "Let empty space dominate to make your subject breathe, stand out, and carry emotional weight—the absence of content becomes as important as what's present, creating mood, scale, and focus through deliberate emptiness.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-04-53.jpg", thumbGradient: "linear-gradient(135deg, #f5f5f4, #e7e5e4, #d6d3d1, #a8a29e)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_dramatic_minimalist_negative_2026-04-22T04-57-39.jpg",
+        "style-thumbnails/A_striking_negative_space_lone_2026-04-22T04-57-34.jpg",
+        "style-thumbnails/A_serene_negative_space_ocean__2026-04-22T04-57-45.jpg"
+      ] },
+      { id: "leading-lines", label: "Leading Lines / 引导线构", en: ["leading lines composition", "visual pathway guidance", "perspective lines directing eye", "converging line framing"], desc: "Use roads, rails, fences, rivers, or architectural edges to draw the viewer's eye toward your focal point—these invisible pathways make people follow where you want them to look without realizing it.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-05-28.jpg", thumbGradient: "linear-gradient(135deg, #0ea5e9, #38bdf8, #7dd3fc)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_dramatic_road_leading_lines__2026-04-22T04-58-17.jpg",
+        "style-thumbnails/A_striking_railway_track_leadi_2026-04-22T04-58-17.jpg",
+        "style-thumbnails/A_beautiful_natural_path_leadi_2026-04-22T04-58-19.jpg"
+      ] },
+      { id: "diagonal", label: "Diagonal / 对角线构图", en: ["diagonal line composition", "dynamic angle tension", "slanted element energy", "45 degree dynamic thrust"], desc: "Place key elements along diagonal axes to create movement, tension, and dynamism that horizontal or vertical arrangements can't achieve—diagonals feel unstable in an exciting way that pulls viewers forward into the action.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-06-02.jpg", thumbGradient: "linear-gradient(135deg, #dc2626, #f97316, #eab308, #22c55e)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_dynamic_diagonal_composition_2026-04-22T04-58-36.jpg",
+        "style-thumbnails/A_dramatic_diagonal_shadow_and_2026-04-22T04-58-24.jpg",
+        "style-thumbnails/A_striking_diagonal_architectu_2026-04-22T04-58-25.jpg"
+      ] },
+      { id: "s-curve", label: "S-Curve / S型构图", en: ["S curve composition", "flowing organic path", "snake-like leading form", "graceful winding line"], desc: "Guide the viewer's eye along a graceful S-shaped path through the image—rivers, roads, paths, or even the human body's natural curves create this elegant flow that feels organic, sensual, and deeply satisfying to follow.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-06-43.jpg", thumbGradient: "linear-gradient(135deg, #059669, #10b981, #34d399, #6ee7b7)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_beautiful_S_curve_river_comp_2026-04-22T04-58-24.jpg",
+        "style-thumbnails/A_gorgeous_S_curve_winding_roa_2026-04-22T04-58-23.jpg",
+        "style-thumbnails/An_elegant_S_curve_human_figur_2026-04-22T04-58-26.jpg"
+      ] },
+      { id: "radial", label: "Radial / 放射构图", en: ["radial burst composition", "spreading outward from center", "sunburst radiating lines", "concentric circle focus"], desc: "Arrange elements radiating outward from a central point like sun rays, ripples, or a starburst—this creates explosive energy, draws every eye to the center, and gives images a powerful sense of motion emanating from a single source of power.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-07-24.jpg", thumbGradient: "linear-gradient(135deg, #7c3aed, #a78bfa, #c4b5fd, #ddd6fe)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_breathtaking_radial_sunburst_2026-04-22T04-58-32.jpg",
+        "style-thumbnails/A_dramatic_radial_circular_spi_2026-04-22T04-58-31.jpg",
+        "style-thumbnails/A_beautiful_natural_radial_flo_2026-04-22T04-58-32.jpg"
+      ] },
+      { id: "layering", label: "Layering / 叠加层次", en: ["layered depth composition", "foreground midground background", "spatial depth planes", "multiple plane stacking"], desc: "Build depth by deliberately arranging elements in distinct foreground, midground, and background layers—each plane adds dimensionality and creates a 3D feeling from flat surfaces, making images feel richly spatial rather than flat.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-08-02.jpg", thumbGradient: "linear-gradient(135deg, #0369a1, #0ea5e9, #38bdf8, #bae6fd)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_stunning_layered_mountain_la_2026-04-22T04-59-08.jpg",
+        "style-thumbnails/A_beautiful_three_plane_depth__2026-04-22T04-59-10.jpg",
+        "style-thumbnails/A_breathtaking_depth_layering__2026-04-22T04-59-14.jpg"
+      ] },
+      { id: "perspective-comp", label: "Perspective / 透视构图", en: ["one point perspective", "vanishing point depth", "architectural depth lines", "spatial recession effect"], desc: "Use linear perspective with converging vanishing points to create convincing depth on a flat surface—parallel lines meeting at a distant horizon trick the brain into perceiving three-dimensional space where there is only two-dimensional image data.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-08-50.jpg", thumbGradient: "linear-gradient(135deg, #1e293b, #334155, #475569, #94a3b8)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_dramatic_one_point_perspecti_2026-04-22T04-59-19.jpg",
+        "style-thumbnails/A_stunning_vanishing_point_roa_2026-04-22T04-59-18.jpg",
+        "style-thumbnails/An_impressive_architectural_pe_2026-04-22T04-59-19.jpg"
+      ] },
+      { id: "scale-contrast", label: "Scale Contrast / 大小对比", en: ["size contrast technique", "giant versus tiny", "dramatic scale difference", "relative proportion storytelling"], desc: "Exploit dramatic size differences between elements—a tiny figure beside a giant building, or an enormous object next to something minuscule—to create emotional impact, tell stories about power and vulnerability, and give viewers an immediate sense of scale reference.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-09-28.jpg", thumbGradient: "linear-gradient(135deg, #be123c, #e11d48, #fb7185, #fecdd3)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_dramatic_scale_contrast_tiny_2026-04-22T04-59-18.jpg",
+        "style-thumbnails/A_striking_scale_contrast_arch_2026-04-22T04-59-22.jpg",
+        "style-thumbnails/An_extreme_scale_contrast_macr_2026-04-22T04-59-36.jpg"
+      ] },
+      { id: "overlap", label: "Overlap / 遮挡构图", en: ["overlapping elements", "occlusion depth cue", "partial covering objects", "foreground blocking background"], desc: "Let foreground elements partially cover background ones—this simple occlusion cue is one of our brain's most powerful depth perception tools, instantly creating spatial relationships and making flat images feel three-dimensional and layered.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-10-07.jpg", thumbGradient: "linear-gradient(135deg, #15803d, #16a34a, #4ade80, #86efac)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_natural_overlap_depth_compos_2026-04-22T04-59-27.jpg",
+        "style-thumbnails/An_artistic_overlap_silhouette_2026-04-22T04-59-39.jpg",
+        "style-thumbnails/An_elegant_overlap_foliage_nat_2026-04-22T04-59-28.jpg"
+      ] },
+      { id: "balance", label: "Balance / 平衡构图", en: ["visual weight balance", "asymmetrical equilibrium", "formal symmetrical stability", "visual mass distribution"], desc: "Distribute visual weight across your frame so no single area feels heavier than others—balance can be formal (mirror symmetry) or informal (different elements with equal visual mass), creating a sense of harmony and intentional design.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-10-44.jpg", thumbGradient: "linear-gradient(135deg, #b45309, #d97706, #fbbf24, #fde68a)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_perfect_visual_balance_compo_2026-04-22T05-00-22.jpg",
+        "style-thumbnails/An_elegant_asymmetrical_balanc_2026-04-22T05-00-21.jpg",
+        "style-thumbnails/A_formal_symmetrical_balance_p_2026-04-22T05-00-28.jpg"
+      ] },
+      { id: "contrast-comp", label: "Contrast / 对比构图", en: ["visual opposition", "light vs dark contrast", "color temperature clash", "texture shape opposition"], desc: "Create visual tension and interest through deliberate opposites—light against dark, warm against cool, large against small, rough against smooth. Contrast grabs attention, defines boundaries, and makes each element stand out more strongly by virtue of its opposite neighbor.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-11-22.jpg", thumbGradient: "linear-gradient(135deg, #18181b, #fafafa, #000000, #ffffff)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_powerful_contrast_compositio_2026-04-22T04-10-54.jpg",
+        "style-thumbnails/A_stunning_color_contrast_phot_2026-04-22T04-11-28.jpg",
+        "style-thumbnails/A_dramatic_texture_contrast_co_2026-04-22T04-11-58.jpg"
+      ] },
+      { id: "repetition", label: "Repetition & Rhythm / 重复与节奏", en: ["pattern repetition", "rhythmic visual beat", "regular element recurrence", "musical visual cadence"], desc: "Repeat shapes, colors, or motifs across your composition like musical notes creating rhythm—this builds unity, creates pleasing patterns, guides the eye predictably, and gives images a satisfying sense of order and intentional patterning.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-12-00.jpg", thumbGradient: "linear-gradient(135deg, #9333ea, #a855f7, #c084fc, #e9d5ff)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_stunning_repetition_and_rhyt_2026-04-22T04-12-30.jpg",
+        "style-thumbnails/A_beautiful_progressive_rhythm_2026-04-22T04-42-19.jpg",
+        "style-thumbnails/An_alternating_rhythm_pattern__2026-04-22T04-42-49.jpg"
+      ] },
+      { id: "triangle", label: "Triangle / 三角构图", en: ["triangular arrangement", "three-point composition", "stable pyramid structure", "apex base geometry"], desc: "Arrange three key elements at the vertices of an implied triangle—this creates inherent stability while remaining visually dynamic, guiding the eye between all three points in a closed loop that feels complete and purposefully structured.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-12-33.jpg", thumbGradient: "linear-gradient(135deg, #0891b2, #06b6d4, #22d3ee, #a5f3fc)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_classic_triangle_composition_2026-04-22T04-43-16.jpg",
+        "style-thumbnails/An_inverted_triangle_compositi_2026-04-22T04-44-01.jpg",
+        "style-thumbnails/A_pyramid_triangle_composition_2026-04-22T04-44-28.jpg"
+      ] },
+      { id: "eye-line", label: "Eye Line / 视线引导", en: ["gaze direction line", "subject looking path", "portrait eye connection", "narrative sight line"], desc: "In portraits and figurative work, use the direction of subjects' eyes to create invisible leading lines—where they look becomes where viewers look too, creating narrative connections between elements and telling stories through gaze alone.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-23-26.jpg", thumbGradient: "linear-gradient(135deg, #dc2626, #ef4444, #fca5a5, #fecaca)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_powerful_eye_line_compositio_2026-04-22T04-44-57.jpg",
+        "style-thumbnails/A_multi_subject_eye_line_compo_2026-04-22T04-45-28.jpg",
+        "style-thumbnails/An_eye_line_leading_to_empty_s_2026-04-22T04-45-58.jpg"
+      ] },
+      { id: "extreme", label: "Extreme Composition / 极端构图", en: ["extreme edge placement", "rule breaking composition", "avant-garde framing", "deliberate off-balance"], desc: "Deliberately place subjects at extreme edges, crop aggressively, or break conventional rules to create tension, unease, and dramatic impact—when everyone centers their subject, pushing yours to the very edge makes a bold statement about discomfort, rebellion, or raw emotion.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-24-00.jpg", thumbGradient: "linear-gradient(135deg, #991b1b, #dc2626, #f87171, #fef2f2)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/An_extreme_close_up_macro_comp_2026-04-22T04-46-26.jpg",
+        "style-thumbnails/An_extreme_wide_angle_distorte_2026-04-22T04-47-01.jpg",
+        "style-thumbnails/An_extreme_off_center_unbalanc_2026-04-22T04-47-31.jpg"
+      ] },
+      { id: "golden-ratio", label: "Golden Ratio / 黄金螺旋", en: ["golden ratio spiral", "phi proportion 1.618", "fibonacci spiral overlay", "divine proportion grid"], desc: "Nature's mathematical secret for beauty—the golden ratio (approximately 1.618:1) appears everywhere from seashells to galaxies. Overlay its spiral on your image to find the naturally harmonious focal point that master artists have used for centuries.", thumb: "style-thumbnails/Minimalist_hand_drawn_diagram__2026-04-22T03-24-39.jpg", thumbGradient: "linear-gradient(135deg, #b8860b, #ffd700, #ffd700, #fffbeb)", sc: "#3b82f6", gallery: [
+        "style-thumbnails/A_perfect_golden_ratio_spiral__2026-04-22T04-47-58.jpg",
+        "style-thumbnails/A_golden_ratio_photograph_with_2026-04-22T04-48-39.jpg",
+        "style-thumbnails/A_golden_ratio_architecture_ph_2026-04-22T04-49-07.jpg"
+      ] },
+    ]
+  },
+
+  "perspective": {
+    id: "perspective",
+    labelCN: "透视模式 — 26 种",
+    labelEN: "Perspective Modes",
+    icon: "🔭",
+    color: "#06b6d4",
+    options: [
+      // 一、几何透视
+      { id: "one-point-persp", label: "一点透视 / One-Point", en: ["one point perspective", "single vanishing point", "central convergence", "tunnel corridor depth"], desc: "最基础的「空间规则」——所有平行线向画面中心单一消失点汇聚。最稳定、最常见，适合走廊、道路、正面建筑。", thumb: "style-thumbnails/A_clean_minimalist_diagram_ill_2026-04-22T06-32-54.jpg", thumbGradient: "linear-gradient(135deg, #1e3a5f, #2563eb, #60a5fa, #bfdbfe)", sc: "#06b6d4", gallery: ["style-thumbnails/Perspective_vanishing_point_di_2026-04-21T12-00-02.jpg", "style-thumbnails/A_masterful_perspective_compos_2026-04-22T04-05-13.jpg", "style-thumbnails/A_stunning_perspective_photogr_2026-04-22T04-04-43.jpg"] },
+      { id: "two-point-persp", label: "两点透视 / Two-Point", en: ["two point perspective", "dual vanishing points", "corner building view", "left right convergence"], desc: "左右两个消失点，建筑转角或物体侧面同时可见。更自然、更有空间感，是建筑和产品渲染中最常用的透视方式。", thumb: "style-thumbnails/A_clean_minimalist_diagram_ill_2026-04-22T06-33-25.jpg", thumbGradient: "linear-gradient(135deg, #0f172a, #334155, #64748b, #94a3b8)", sc: "#06b6d4", gallery: ["style-thumbnails/A_beautiful_high_angle_overhea_2026-04-22T08-49-28.jpg", "style-thumbnails/A_dramatic_wide_angle_multi_po_2026-04-22T08-37-25.jpg", "style-thumbnails/Art_Deco_poster_design_wide_fo_2026-04-21T04-12-16.jpg"] },
+      { id: "three-point-persp", label: "三点透视 / Three-Point", en: ["three point perspective", "vertical vanishing point", "extreme up down angle", "cinematic dramatic perspective"], desc: "加上第三个垂直消失点，产生强烈的俯视或仰视效果。仰视高楼、俯视深渊，影视大片和漫画中常用以制造史诗感。", thumb: "style-thumbnails/Three_point_perspective_diagra_2026-04-22T06-35-22.jpg", thumbGradient: "linear-gradient(135deg, #1e1b4b, #3730a3, #6366f1, #a5b4fc)", sc: "#06b6d4", gallery: ["style-thumbnails/Three_point_perspective_diagra_2026-04-22T06-35-22.jpg", "style-thumbnails/A_dramatic_low_angle_wide_angl_2026-04-22T09-20-39.jpg", "style-thumbnails/Low_angle_view_looking_up_at_a_2026-04-23T08-12-01.jpg"] },
+      { id: "multi-point-persp", label: "多点透视 / Multi-Point", en: ["multi point perspective", "complex vanishing points", "ultra wide angle", "chaotic spatial convergence"], desc: "多个消失点共存，常用于超广角、复杂场景或鱼眼镜头效果。打破常规透视规则，制造扭曲、沉浸式的空间体验。", thumb: "style-thumbnails/Multi_point_perspective_diagra_2026-04-22T06-35-56.jpg", thumbGradient: "linear-gradient(135deg, #431407, #92400e, #d97706, #fcd34d)", sc: "#06b6d4", gallery: ["style-thumbnails/Multi_point_perspective_diagra_2026-04-22T06-35-56.jpg", "style-thumbnails/A_dramatic_wide_angle_multi_po_2026-04-22T08-37-25.jpg", "style-thumbnails/Immersive_ultra_wide_environme_2026-04-23T08-15-45.jpg"] },
+      { id: "isometric-persp", label: "轴测等距透视 / Isometric", en: ["isometric projection", "axonometric view", "parallel no convergence", "game UI strategy art"], desc: "无消失点，平行线永不相交。经典的游戏UI、策略类地图、技术插画的标配透视方式，干净利落且信息清晰。", thumb: "style-thumbnails/Isometric_axonometric_projecti_2026-04-22T06-36-42.jpg", thumbGradient: "linear-gradient(135deg, #14532d, #16a34a, #4ade80, #bbf7d0)", sc: "#06b6d4", gallery: ["style-thumbnails/Isometric_axonometric_projecti_2026-04-22T06-36-42.jpg", "style-thumbnails/Isometric_interior_room_design_2026-04-23T08-13-05.jpg", "style-thumbnails/Isometric_game_level_map_with__2026-04-23T08-13-06.jpg"] },
+      { id: "curvilinear-persp", label: "曲线透视 / Curvilinear", en: ["curvilinear perspective", "curved space distortion", "fisheye barrel warp", "exaggerated spherical bend"], desc: "画面本身弯曲，直线变成弧线。鱼眼镜头、广角畸变的核心原理，用于制造夸张、梦幻或不安的空间感。", thumb: "style-thumbnails/Curvilinear_fisheye_perspectiv_2026-04-22T06-38-29.jpg", thumbGradient: "linear-gradient(135deg, #701a75, #a21caf, #d946ef, #f5d0fe)", sc: "#06b6d4", gallery: ["style-thumbnails/Fisheye_lens_curved_city_stree_2026-04-23T08-13-08.jpg", "style-thumbnails/Fisheye_lens_distorted_city_sc_2026-04-23T08-13-09.jpg", "style-thumbnails/Fisheye_lens_city_square_photo_2026-04-22T08-39-11.jpg"] },
+
+      // 二、镜头角度
+      { id: "eye-level-angle", label: "平视 / Eye-Level", en: ["eye level camera", "neutral straight view", "human height angle", "objective documentary style"], desc: "决定「观众的心理感受」——相机与被摄对象视线齐平。中性、客观、平等，最接近人类日常观察世界的自然角度。", thumb: "style-thumbnails/Eye_level_camera_angle_diagram_2026-04-22T06-38-58.jpg", thumbGradient: "linear-gradient(135deg, #164e63, #0891b2, #22d3ee, #cffafe)", sc: "#06b6d4", gallery: ["style-thumbnails/Eye_level_camera_angle_diagram_2026-04-22T06-38-58.jpg", "style-thumbnails/Eye_level_portrait_natural_bal_2026-04-23T08-13-57.jpg", "style-thumbnails/Neutral_eye_level_street_photo_2026-04-23T08-13-56.jpg"] },
+      { id: "low-angle-shot", label: "仰视 / Low Angle", en: ["low angle shot", "looking up camera", "heroic towering subject", "power dominance feeling"], desc: "从下往上拍，角色显得更强壮、更高大、更具压迫感。英雄电影中的经典打光角度，赋予主体力量与威严。", thumb: "style-thumbnails/Low_angle_camera_looking_up_at_2026-04-22T06-40-49.jpg", thumbGradient: "linear-gradient(135deg, #1e3a5f, #3b82f6, #60a5fa, #dbeafe)", sc: "#06b6d4", gallery: ["style-thumbnails/Low_angle_heroic_shot_looking__2026-04-23T08-13-54.jpg", "style-thumbnails/Dramatic_low_angle_architectur_2026-04-23T08-14-07.jpg", "style-thumbnails/Low_angle_camera_looking_up_at_2026-04-22T06-40-49.jpg"] },
+      { id: "high-angle-shot", label: "俯视 / High Angle", en: ["high angle shot", "looking down camera", "diminished small subject", "vulnerability exposure"], desc: "从上往下拍，角色显得弱小、脆弱、被压制。常用于表达孤独、无助、被监视的叙事氛围。", thumb: "style-thumbnails/High_angle_camera_looking_down_2026-04-22T06-41-20.jpg", thumbGradient: "linear-gradient(135deg, #115e59, #14b8a6, #2dd4bf, #ccfbf1)", sc: "#06b6d4", gallery: ["style-thumbnails/High_angle_overhead_shot_of_a__2026-04-23T08-13-55.jpg", "style-thumbnails/A_dramatic_high_angle_photogra_2026-04-22T08-48-54.jpg", "style-thumbnails/High_angle_camera_looking_down_2026-04-22T06-41-20.jpg"] },
+      { id: "birdseye-view", label: "鸟瞰 / Bird's-Eye", en: ["bird's eye view", "aerial top-down", "god mode overhead", "strategic map perspective"], desc: "极高俯视，近乎正上方观察。上帝视角、战略感、全局掌控力，城市规划图和战争电影开场常用。", thumb: "style-thumbnails/Birds_eye_aerial_view_diagram__2026-04-22T06-41-58.jpg", thumbGradient: "linear-gradient(135deg, #134e4a, #0d9488, #2dd4bf, #99f6e4)", sc: "#06b6d4", gallery: ["style-thumbnails/Birds_eye_view_of_geometric_fi_2026-04-23T08-14-44.jpg", "style-thumbnails/Birds_eye_aerial_view_diagram__2026-04-22T06-41-58.jpg", "style-thumbnails/A_breathtaking_bird_s_eye_aeri_2026-04-22T08-50-05.jpg"] },
+      { id: "worms-eye-view", label: "虫视 / Worm's-Eye", en: ["worm's eye view", "ground level extreme low", "giant looming objects", "epic monumental scale"], desc: "极低仰视——贴近地面的极端低角度。一切物体都变得如巨物般压迫，营造史诗感和渺小人类的对比。", thumb: "style-thumbnails/Extreme_worms_eye_view_from_gr_2026-04-22T06-42-48.jpg", thumbGradient: "linear-gradient(135deg, #1e1b4b, #4338ca, #818cf8, #c7d2fe)", sc: "#06b6d4", gallery: ["style-thumbnails/Worms_eye_dramatic_low_angle_t_2026-04-23T08-15-02.jpg", "style-thumbnails/Dramatic_worms_eye_view_of_a_t_2026-04-23T08-12-17.jpg", "style-thumbnails/Extreme_worms_eye_view_from_gr_2026-04-22T06-42-48.jpg"] },
+      { id: "dutch-angle-tilt", label: "荷兰角倾斜 / Dutch Angle", en: ["dutch angle tilt", "canted horizon", "disorienting frame tilt", "unease tension cinema"], desc: "故意倾斜地平线，画面不再水平。制造不安、紧张、失衡的心理感受，希区柯克式悬疑片的标志性手法。", thumb: "style-thumbnails/Dutch_angle_tilted_frame_diagr_2026-04-22T06-43-16.jpg", thumbGradient: "linear-gradient(135deg, #7c2d12, #dc2626, #ef4444, #fecaca)", sc: "#06b6d4", gallery: ["style-thumbnails/Tilted_dutch_angle_cinematic_s_2026-04-23T08-14-47.jpg", "style-thumbnails/Dutch_angle_tilted_frame_diagr_2026-04-22T06-43-16.jpg", "style-thumbnails/A_cinematic_Dutch_angle_portra_2026-04-22T08-56-28.jpg"] },
+
+      // 三、镜头距离（焦距）
+      { id: "ultra-wide-lens", label: "超广角 / Ultra-Wide", en: ["ultra wide angle lens", "spatial stretching effect", "distorted exaggerated perspective", "immersive environment feel"], desc: "实际上是「透视强度控制器」——超广角拉伸空间，让近处更大远处更小，透视夸张而充满冲击力。", thumb: "style-thumbnails/Ultra_wide_angle_lens_view_sho_2026-04-22T06-46-08.jpg", thumbGradient: "linear-gradient(135deg, #064e3b, #059669, #10b981, #a7f3d0)", sc: "#06b6d4", gallery: ["style-thumbnails/Ultra_wide_angle_complex_inter_2026-04-23T08-13-08.jpg", "style-thumbnails/Ultra_wide_distorted_interior__2026-04-23T08-15-46.jpg", "style-thumbnails/Immersive_ultra_wide_environme_2026-04-23T08-15-45.jpg"] },
+      { id: "normal-focal-length", label: "标准视角 / Normal Lens", en: ["normal focal length", "50mm standard view", "natural human vision", "undistorted realistic look"], desc: "接近人眼的自然焦距（约50mm等效）。没有明显的空间变形，所见即所得，是最真实、最诚实的透视呈现。", thumb: "style-thumbnails/Standard_50mm_normal_lens_pers_2026-04-22T06-46-40.jpg", thumbGradient: "linear-gradient(135deg, #374151, #6b7280, #9ca3af, #e5e7eb)", sc: "#06b6d4", gallery: ["style-thumbnails/Standard_focal_length_realisti_2026-04-23T08-15-47.jpg", "style-thumbnails/Standard_50mm_normal_lens_pers_2026-04-22T06-46-40.jpg", "style-thumbnails/A_natural_standard_50mm_lens_p_2026-04-22T08-59-29.jpg"] },
+      { id: "telephoto-compress", label: "长焦压缩 / Telephoto", en: ["telephoto compression", "flattened depth feeling", "background pushed closer", "space squashed together"], desc: "长焦镜头压缩空间——远处的背景被「拉近」贴在主体背后。人物特写和环境肖像的首选，营造亲密、聚焦的氛围。", thumb: "style-thumbnails/Telephoto_lens_compressed_spac_2026-04-22T06-47-20.jpg", thumbGradient: "linear-gradient(135deg, #1c1917, #78716c, #a8a29e, #d6d3d1)", sc: "#06b6d4", gallery: ["style-thumbnails/Telephoto_compressed_portrait__2026-04-23T08-15-46.jpg", "style-thumbnails/Long_lens_flattened_depth_effe_2026-04-23T08-15-49.jpg", "style-thumbnails/Telephoto_lens_compressed_spac_2026-04-22T06-47-20.jpg"] },
+
+      // 四、透视表现手法
+      { id: "atmospheric-persp", label: "空气透视 / Atmospheric", en: ["atmospheric perspective", "aerial haze depth", "distant blue gray fade", "fog mist layering"], desc: "远处更灰、更蓝、更模糊——大气散射让远景自然褪色。风景绘画和摄影中表现距离感的核心技法，增加画面的空气层次感。", thumb: "style-thumbnails/Atmospheric_aerial_perspective_2026-04-22T06-47-49.jpg", thumbGradient: "linear-gradient(135deg, #1e293b, #64748b, #94a3b8, #cbd5e1)", sc: "#06b6d4", gallery: ["style-thumbnails/A_stunning_landscape_photograp_2026-04-22T09-03-58.jpg","style-thumbnails/Layered_mountain_ranges_fading_2026-04-22T09-05-45.jpg","style-thumbnails/A_misty_morning_valley_photogr_2026-04-22T09-06-19.jpg"] },
+      { id: "scale-persp", label: "尺度透视 / Scale", en: ["scale size perspective", "relative size depth cue", "large near small far", "proportional distance indicator"], desc: "通过大小差异直接表达远近——同样大小的物体，近的大远的小。这是大脑判断深度最本能的方式之一。", thumb: "style-thumbnails/Scale_size_perspective__same_o_2026-04-22T06-48-11.jpg", thumbGradient: "linear-gradient(135deg, #7c2d12, #b45309, #f97316, #fed7aa)", sc: "#06b6d4", gallery: ["style-thumbnails/A_photograph_demonstrating_sca_2026-04-22T09-10-40.jpg","style-thumbnails/A_dramatic_photograph_showing__2026-04-22T09-11-09.jpg","style-thumbnails/A_photograph_with_repeated_ele_2026-04-22T09-11-44.jpg"] },
+      { id: "overlap-persp-depth", label: "遮挡透视 / Overlap Depth", en: ["overlap occlusion depth", "foreground covering background", "partial blocking cue", "layered spatial stacking"], desc: "前后遮挡→深度线索。一个物体挡住另一个物体，遮挡者在前被挡者在后，这是最直观的空间关系表达。", thumb: "style-thumbnails/Overlap_occlusion_depth__foreg_2026-04-22T06-48-44.jpg", thumbGradient: "linear-gradient(135deg, #14532d, #15803d, #22c55e, #bbf7d0)", sc: "#06b6d4", gallery: ["style-thumbnails/Overlap_occlusion_depth__foreg_2026-04-22T06-48-44.jpg", "style-thumbnails/Overlap_composition_diagram_sh_2026-04-21T12-06-30.jpg", "style-thumbnails/A_beautiful_overlap_compositio_2026-04-22T04-07-41.jpg"] },
+      { id: "lighting-persp", label: "光影透视 / Light Perspective", en: ["light contrast perspective", "bright near dim far", "luminance depth gradient", "shadow density cue"], desc: "远处对比度低、亮度均匀；近处对比强、明暗分明。利用光线衰减规律增强空间纵深感的表现手法。", thumb: "style-thumbnails/Light_contrast_perspective__br_2026-04-22T06-49-22.jpg", thumbGradient: "linear-gradient(135deg, #451a03, #92400e, #f59e0b, #fef3c7)", sc: "#06b6d4", gallery: ["style-thumbnails/A_dramatic_photograph_showing__2026-04-22T09-13-57.jpg","style-thumbnails/A_photograph_where_bright_high_2026-04-22T09-14-33.jpg","style-thumbnails/A_photograph_with_strong_direc_2026-04-22T09-15-06.jpg"] },
+      { id: "motion-persp", label: "运动透视 / Motion Blur", en: ["motion blur perspective", "speed lines dynamic", "directional movement blur", "kinetic energy flow"], desc: "通过速度线和动态模糊来暗示运动方向和速度。前景快、背景慢的差速运动进一步强化了空间层次。", thumb: "style-thumbnails/Motion_blur_perspective__speed_2026-04-22T06-50-21.jpg", thumbGradient: "linear-gradient(135deg, #4c1d95, #7c3aed, #a78bfa, #ede9fe)", sc: "#06b6d4", gallery: ["style-thumbnails/A_dynamic_photograph_showing_m_2026-04-22T09-15-43.jpg","style-thumbnails/A_photograph_with_panning_moti_2026-04-22T09-16-12.jpg","style-thumbnails/A_photograph_with_radial_motio_2026-04-22T09-16-45.jpg"] },
+      { id: "color-persp-warmcool", label: "色彩透视 / Color Warm-Cool", en: ["color temperature perspective", "warm near cool far", "hue shift depth", "atmospheric color grading"], desc: "暖近冷远（也可反转让风格化）——暖色调向前推进，冷色调向后退去。色彩温度成为深度的隐形标尺。", thumb: "style-thumbnails/Color_temperature_perspective__2026-04-22T06-50-56.jpg", thumbGradient: "linear-gradient(135deg, #7f1d1d, #dc2626, #3b82f6, #93c5fd)", sc: "#06b6d4", gallery: ["style-thumbnails/A_photograph_demonstrating_col_2026-04-22T09-17-20.jpg","style-thumbnails/A_photograph_with_warm_saturat_2026-04-22T09-17-58.jpg","style-thumbnails/A_photograph_showing_color_con_2026-04-22T09-18-34.jpg"] },
+
+      // 五、高级透视玩法
+      { id: "exaggerated-persp", label: "夸张透视 / Exaggerated", en: ["exaggerated perspective", "forced perspective trick", "distorted scale play", "surreal impossible space"], desc: "角色手大眼小、头身比夸张——英雄漫画和动漫中的经典手法。刻意违背真实比例来强化角色的力量感或戏剧张力。", thumb: "style-thumbnails/Exaggerated_forced_perspective_2026-04-22T06-51-53.jpg", thumbGradient: "linear-gradient(135deg, #581c87, #9333ea, #c084fc, #f3e8ff)", sc: "#06b6d4", gallery: ["style-thumbnails/A_dramatic_photograph_with_ext_2026-04-22T09-19-11.jpg","style-thumbnails/A_photograph_with_forced_persp_2026-04-22T09-20-02.jpg","style-thumbnails/A_dramatic_low_angle_wide_angl_2026-04-22T09-20-39.jpg"] },
+      { id: "compressed-space-persp", label: "压缩透视 / Compressed Space", en: ["compressed telephoto space", "flat stacked planes", "intimate tight framing", "face pressed background"], desc: "长焦造成的「贴脸感」——主体和背景几乎重叠在同一平面上，消除中间过渡层，制造亲密甚至窒息的视觉张力。", thumb: "style-thumbnails/Compressed_space_perspective___2026-04-22T06-53-29.jpg", thumbGradient: "linear-gradient(135deg, #1c1917, #44403c, #78716c, #e7e5e4)", sc: "#06b6d4", gallery: ["style-thumbnails/A_photograph_taken_with_teleph_2026-04-22T09-21-11.jpg","style-thumbnails/A_telephoto_compressed_photogr_2026-04-22T09-21-53.jpg","style-thumbnails/A_photograph_with_extreme_tele_2026-04-22T09-22-34.jpg"] },
+      { id: "pov-first-person", label: "主观视角 / POV", en: ["POV first person view", "subjective camera", "through character eyes", "immersive experience shot"], desc: "第一人称透视——观众就是主角本人。恐怖片追逐戏、驾驶场景、VR体验的核心语言，代入感极强。", thumb: "style-thumbnails/POV_first_person_view__camera__2026-04-22T06-54-00.jpg", thumbGradient: "linear-gradient(135deg, #0f172a, #1e293b, #475569, #94a3b8)", sc: "#06b6d4", gallery: ["style-thumbnails/A_first_person_point_of_view_p_2026-04-22T09-23-24.jpg","style-thumbnails/An_immersive_first_person_POV__2026-04-22T09-23-53.jpg","style-thumbnails/A_first_person_immersive_POV_p_2026-04-22T09-24-36.jpg"] },
+      { id: "reflection-persp", label: "镜面反射透视 / Reflection", en: ["reflection perspective", "mirror water surface", "double world symmetry", "refracted reality view"], desc: "镜子、水面创造的第二世界。上下颠倒、虚实交织，反射面成为空间的延伸或折叠，极具诗意和哲学意味。", thumb: "style-thumbnails/Reflection_perspective__mirror_2026-04-22T06-54-30.jpg", thumbGradient: "linear-gradient(135deg, #083344, #155e75, #0891b2, #67e8f9)", sc: "#06b6d4", gallery: ["style-thumbnails/Perfect_mirror_reflection_of_a_2026-04-22T09-26-26.jpg","style-thumbnails/A_beautiful_photograph_of_a_tr_2026-04-22T09-26-58.jpg","style-thumbnails/A_photograph_showing_reflectio_2026-04-22T09-27-32.jpg"] },
+      { id: "multi-layer-cinematic", label: "分层透视 / Cinematic Depth", en: ["multi-layer cinematic depth", "foreground blur mid focus", "bokeh separation layers", "three plane composition"], desc: "前景虚化 + 中景主体清晰 + 背景再柔化。电影摄影的经典三层结构，用景深控制引导观众的注意力层级。", thumb: "style-thumbnails/Multi_layer_cinematic_depth__t_2026-04-22T06-55-03.jpg", thumbGradient: "linear-gradient(135deg, #18181b, #3f3f46, #a1a1aa, #fafafa)", sc: "#06b6d4", gallery: ["style-thumbnails/A_beautiful_photograph_demonst_2026-04-22T09-43-51.jpg","style-thumbnails/Professional_portrait_photogra_2026-04-22T09-44-26.jpg","style-thumbnails/A_macro_photograph_with_extrem_2026-04-22T09-45-05.jpg"] },
+    ]
+  },
+
+  "lighting": {
+    id: "lighting",
+    labelCN: "光影效果",
+    labelEN: "Lighting Effects",
+    icon: "💡",
+    color: "#eab308",
+    options: [
+      // 一、基础光型
+      { id: "front-light", label: "顺光 / Front Lighting", en: ["front lighting", "flat frontal illumination", "minimal shadows", "even exposure", "direct camera-facing light"], desc: "光从正面打来，阴影少，信息清晰。电商最常用，画面明亮干净但缺乏立体感。", thumb: "style-thumbnails/Lighting_reference_photo_A__Ea_2026-04-24T08-13-56.jpg", thumbGradient: "linear-gradient(135deg, #fef3c7, #fde68a, #fcd34d)", sc: "#eab308", gallery: ["style-thumbnails/High_end_fashion_portrait_phot_2026-04-24T09-05-46.jpg", "style-thumbnails/Clean_e_commerce_product_photo_2026-04-24T09-05-42.jpg", "style-thumbnails/Commercial_fashion_flat_lay_ph_2026-04-24T09-05-44.jpg"] },
+      { id: "side-light", label: "侧光 / Side Lighting", en: ["side lighting", "lateral illumination", "half lit half shadow", "sculptural modeling", "directional side source"], desc: "从侧面打光，强烈明暗对比，突出体积感和质感纹理。适合产品展示和肖像。", thumb: "style-thumbnails/Lighting_reference_photo_B__Ea_2026-04-24T08-15-13.jpg", thumbGradient: "linear-gradient(135deg, #d4af37, #1a1a1a, #f5f5dc)", sc: "#eab308", gallery: ["style-thumbnails/Dramatic_portrait_photograph_w_2026-04-24T09-06-37.jpg", "style-thumbnails/Artistic_still_life_photograph_2026-04-24T09-06-37.jpg", "style-thumbnails/Fine_art_portrait_with_SIDE_LI_2026-04-24T09-06-38.jpg"] },
+      { id: "back-light", label: "逆光 / Back Lighting", en: ["back lighting", "silhouette effect", "rim glow", "contre-jour", "behind subject illumination"], desc: "光在主体背后，轮廓发光（剪影/半透明感）。电影感核心手法之一，营造神秘氛围。", thumb: "style-thumbnails/Lighting_reference_photo_C__Ea_2026-04-24T08-16-20.jpg", thumbGradient: "linear-gradient(135deg, #1a1a1a, #fbbf24, #fef3c7)", sc: "#eab308", gallery: ["style-thumbnails/Cinematic_BACKLIT_portrait_pho_2026-04-24T09-07-26.jpg", "style-thumbnails/Cinematic_BACKLIT_scene__perso_2026-04-24T09-07-25.jpg", "style-thumbnails/Nature_BACKLIT_photograph__tra_2026-04-24T09-07-26.jpg"] },
+      { id: "top-light", label: "顶光 / Top Lighting", en: ["top down lighting", "overhead illumination", "zenithal light", "dramatic overhead cast", "ceiling mounted source"], desc: "从上往下打，压迫感和戏剧性强烈。影视常用，制造紧张或神秘氛围，也用于时尚人像。", thumb: "style-thumbnails/Lighting_reference_photo_D__Ea_2026-04-24T08-17-13.jpg", thumbGradient: "linear-gradient(135deg, #374151, #9ca3af, #e5e7eb)", sc: "#eab308", gallery: ["style-thumbnails/Dramatic_TOP_LIGHTING_portrait_2026-04-24T09-08-30.jpg", "style-thumbnails/Cinematic_TOP_LIT_interrogatio_2026-04-24T09-08-34.jpg", "style-thumbnails/Boxing_ring_scene_with_TOP_LIG_2026-04-24T09-08-33.jpg"] },
+      { id: "under-light", label: "底光 / Under Lighting", en: ["under lighting", "bottom-up horror illumination", "unnatural upward source", "flashlight from below", "inverted lighting"], desc: "从下往上打光，不自然、诡异、恐怖/悬疑感。常用于恐怖片和戏剧性场景。", thumb: "style-thumbnails/Lighting_reference_photo_E__Ea_2026-04-24T08-17-54.jpg", thumbGradient: "linear-gradient(135deg, #1a1a1a, #06b6d4, #0f172a)", sc: "#eab308", gallery: ["style-thumbnails/Eerie_UNDER_LIGHTING_horror_po_2026-04-24T09-09-25.jpg", "style-thumbnails/Campfire_UNDER_LIGHTING_scene__2026-04-24T09-09-31.jpg", "style-thumbnails/Horror_film_style_UNDER_LIGHTI_2026-04-24T09-09-28.jpg"] },
+
+      // 二、光质
+      { id: "hard-light", label: "硬光 / Hard Light", en: ["hard light", "sharp defined shadows", "crisp edge contrast", "unmodified direct sun", "specular highlights"], desc: "阴影边缘清晰，强烈锐利，时尚感强。直射阳光、闪光灯未柔化时的效果。", thumb: "style-thumbnails/Lighting_reference_photo_F__Ea_2026-04-24T08-18-32.jpg", thumbGradient: "linear-gradient(135deg, #000000, #ffffff, #888888)", sc: "#eab308", gallery: ["style-thumbnails/Fashion_editorial_photograph_w_2026-04-24T09-10-18.jpg", "style-thumbnails/Urban_fashion_photo_with_HARD__2026-04-24T09-10-21.jpg", "style-thumbnails/Product_photography_with_HARD__2026-04-24T09-10-22.jpg"] },
+      { id: "soft-light", label: "软光 / Soft Light", en: ["soft diffused light", "gentle shadow transition", "flattering wraparound illumination", "cloudy overcast quality", "beauty portrait friendly"], desc: "阴影柔和过渡自然，适合人像、美妆、品牌感拍摄。柔光箱、阴天、窗帘散射的效果。", thumb: "style-thumbnails/Lighting_reference_photo_G__Ea_2026-04-24T08-19-55.jpg", thumbGradient: "linear-gradient(135deg, #fef3c7, #fde68a, #fafaf9)", sc: "#eab308", gallery: ["style-thumbnails/Beauty_portrait_with_SOFT_LIGH_2026-04-24T09-11-13.jpg", "style-thumbnails/Elegant_fashion_editorial_with_2026-04-24T09-11-14.jpg", "style-thumbnails/Beauty_product_photo_with_SOFT_2026-04-24T09-11-31.jpg"] },
+      { id: "high-contrast", label: "高反差光 / High Contrast", en: ["high contrast lighting", "bright highlight deep shadow", "chiaroscuro drama", "extreme tonal range", "noir cinematic look"], desc: "亮部很亮、暗部很暗，戏剧性强，类似电影黑色电影风格。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T03-53-24.jpg", thumbGradient: "linear-gradient(135deg, #111111, #fbbf24, #111111)", sc: "#eab308", gallery: ["style-thumbnails/Film_noir_HIGH_CONTRAST_black__2026-04-24T09-12-15.jpg", "style-thumbnails/HIGH_CONTRAST_dramatic_portrai_2026-04-24T09-12-16.jpg", "style-thumbnails/HIGH_CONTRAST_cinematic_scene__2026-04-24T09-12-16.jpg"] },
+      { id: "low-contrast", label: "低反差光 / Low Contrast", en: ["low contrast flat lighting", "muted tonal range", "gentle subtle gradation", "even exposure minimal drama", "soft atmospheric feel"], desc: "整体柔和、高级、克制、极简风格。阴天或柔光箱全包围的效果，适合日系清新风。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T03-54-03.jpg", thumbGradient: "linear-gradient(135deg, #d1d5db, #9ca3af, #e5e7eb)", sc: "#eab308", gallery: ["style-thumbnails/LOW_CONTRAST_quiet_luxury_phot_2026-04-24T09-13-02.jpg", "style-thumbnails/LOW_CONTRAST_misty_landscape_p_2026-04-24T09-13-03.jpg", "style-thumbnails/LOW_CONTRAST_minimalist_fashio_2026-04-24T09-13-02.jpg"] },
+
+      // 三、经典影视/摄影光效
+      { id: "rim-light-classic", label: "轮廓光 / Rim Light", en: ["rim light", "edge halo glow", "backlit outline separation", "hair light rim", "subject-background isolation"], desc: "边缘一圈光，强化人物轮廓，游戏角色必备，也是分离主体与背景的经典手法。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T03-54-39.jpg", thumbGradient: "linear-gradient(135deg, #1a1a1a, #fbbf24, #f59e0b, #1a1a1a)", sc: "#eab308", gallery: ["style-thumbnails/Cinematic_RIM_LIGHT_portrait_o_2026-05-09T03-13-55.jpg", "style-thumbnails/Fantasy_hero_portrait_with_str_2026-05-09T03-14-34.jpg", "style-thumbnails/Sports_athlete_portrait_with_d_2026-05-09T03-15-12.jpg"] },
+      { id: "split-lighting", label: "分割光 / Split Lighting", en: ["split lighting", "face half bright half dark", " Rembrandt adjacent", "dramatic duality portrait", "50-50 light division"], desc: "脸一半亮一半暗，强烈的冲突感和人物深度，常用于严肃人物肖像。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T03-55-39.jpg", thumbGradient: "linear-gradient(135deg, #f5f5dc, #333333)", sc: "#eab308", gallery: ["style-thumbnails/SPLIT_LIGHTING_dramatic_portra_2026-05-09T03-16-15.jpg", "style-thumbnails/SPLIT_LIGHTING_character_portr_2026-05-09T03-16-55.jpg", "style-thumbnails/Film_noir_detective_portrait_w_2026-05-09T03-17-31.jpg"] },
+      { id: "rembrandt-light", label: "伦勃朗光 / Rembrandt Lighting", en: ["Rembrandt lighting", "triangle cheek shadow", "45 degree key light", "classical portrait technique", "dramatic triangle patch"], desc: "三角形脸部高光——高级人像经典，伦勃朗油画风格的标志性布光方式。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T08-07-46.jpg", thumbGradient: "linear-gradient(135deg, #3d2914, #d4a574, #f5deb3)", sc: "#eab308", gallery: ["style-thumbnails/REMBRANDT_LIGHTING_classic_por_2026-04-24T09-15-47.jpg", "style-thumbnails/REMBRANDT_LIGHTING_luxury_port_2026-04-24T09-16-01.jpg", "style-thumbnails/REMBRANDT_LIGHTING_artistic_po_2026-04-24T09-15-59.jpg"] },
+      { id: "butterfly-light", label: "蝴蝶光 / Butterfly Lighting", en: ["butterfly lighting", "paramount style", "under nose butterfly shadow", "glamour beauty light", "classic hollywood portrait"], desc: "鼻子下方蝴蝶形阴影——美妆、明星脸必备， flattering 的正面高位光源。", thumb: "style-thumbnails/Monochrome_studio_portrait_lig_2026-04-24T08-08-27.jpg", thumbGradient: "linear-gradient(135deg, #fef3c7, #f59e0b, #fcd34d)", sc: "#eab308", gallery: ["style-thumbnails/BUTTERFLY_LIGHTING_beauty_port_2026-04-24T09-17-19.jpg", "style-thumbnails/BUTTERFLY_LIGHTING_classic_Hol_2026-04-24T09-16-55.jpg", "style-thumbnails/BUTTERFLY_LIGHTING_beauty_cosm_2026-04-24T09-16-56.jpg"] },
+
+      // 额外保留原有
+      { id: "neon-light", label: "霓虹灯光 / Neon Lighting", en: ["neon lighting", "colored tube lights", "cyberpunk illumination", "glowing sign reflections", "night city vibes"], desc: "多彩霓虹灯管投射的彩色光影效果，赛博朋克和夜场景标配。", thumb: "style-thumbnails/Lighting_reference_photo_H__Ea_2026-04-24T08-20-36.jpg", thumbGradient: "linear-gradient(135deg, #ff0080, #00ff80, #8000ff, #0080ff)", sc: "#eab308", gallery: ["style-thumbnails/NEON_LIGHTING_cyberpunk_portra_2026-04-24T09-18-07.jpg", "style-thumbnails/NEON_LIGHTING_street_scene__ra_2026-04-24T09-18-06.jpg", "style-thumbnails/NEON_LIGHTING_fashion_editoria_2026-04-24T09-18-09.jpg"] },
+    ]
+  },
+
+  "color-tone": {
+    id: "color-tone",
+    labelCN: "色调情绪",
+    labelEN: "Color Tone & Mood",
+    icon: "🌈",
+    color: "#22c55e",
+    options: [
+      { id: "warm-tone", label: "Warm Tone / 暖色调", en: ["warm color palette", "orange amber red dominant", "cozy inviting atmosphere", "sunset golden tones"], desc: "Orange, red, yellow-dominant palette creating warmth and energy.", thumbGradient: "linear-gradient(135deg, #ff6b35, #f7931e, #ffd93d)", sc: "#22c55e", gallery: [] },
+      { id: "cool-tone", label: "Cool Tone / 冷色调", en: ["cool color palette", "blue cyan green dominant", "calm serene atmosphere", "arctic frost tones"], desc: "Blue, cyan, green-dominant palette creating calm and distance.", thumbGradient: "linear-gradient(135deg, #0077b6, #00b4d8, #90e0ef)", sc: "#22c55e", gallery: [] },
+      { id: "monochrome", label: "Monochrome / 单色", en: ["monochromatic scheme", "single hue variations", "tonal unity", "one color family only"], desc: "Single hue with varying brightness and saturation levels.", thumbGradient: "linear-gradient(135deg, #1a1a2e, #4a4e69, #9a8c98)", sc: "#22c55e", gallery: [] },
+      { id: "complementary", label: "Complementary / 互补色", en: ["complementary colors", "opposite color wheel", "high contrast pairing", "vibrant opposition scheme"], desc: "Colors opposite on the color wheel for maximum contrast.", thumbGradient: "linear-gradient(135deg, #e63946, #a8dadc, #1d3557)", sc: "#22c55e", gallery: [] },
+      { id: "muted-pastel", label: "Muted Pastel / 莫兰迪色", en: ["morandi palette", "muted dusty pastels", "desaturated soft tones", "elegant understated colors", "grey-tinted pastel"], desc: "Soft, desaturated pastels with gray undertones for sophisticated calm.", thumbGradient: "linear-gradient(135deg, #c4b7b0, #b8ad9f, #d4c5b9, #a89f91)", sc: "#22c55e", gallery: [] },
+    ]
+  }
+
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  activeModules: new Set(),
+  selectedOptions: new Map(), // moduleId -> Set of optionIds
+  referenceImages: []
+};
+
+const QUALITY_BOOSTERS = [
+  "masterpiece", "best quality", "ultra-detailed", "8k resolution",
+  "professional lighting", "sharp focus"
+];
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  renderModules();
+  setupEventListeners();
+}
+
+function renderModules() {
+  const grid = document.getElementById("moduleGrid");
+  let html = "";
+  for (const key in MODULE_DATA) {
+    const m = MODULE_DATA[key];
+    const cls = m.id === "design-aesthetics" ? "mc" :
+                m.id === "painting-styles" ? "md" :
+                m.id === "composition" ? "mp" :
+                m.id === "perspective" ? "mt" :
+                m.id === "lighting" ? "ml" : "ms";
+    html += `
+    <div class="module-card ${cls}" data-module="${key}" onclick="toggleModule('${key}')">
+      <div class="mod-icon-wrap">${m.icon}</div>
+      <h3>${m.labelCN}</h3>
+      <p class="sub">${m.labelEN}</p>
+      <div class="check-indicator">✓</div>
+    </div>`;
+  }
+  grid.innerHTML = html;
+}
+
+function setupEventListeners() {
+  document.getElementById("refInput").addEventListener("change", handleRefUpload);
+  document.getElementById("promptEditor").addEventListener("input", updateCharCount);
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") closeModal();
+  });
+}
+
+// ============================================================
+// MODULE TOGGLE
+// ============================================================
+function toggleModule(moduleId) {
+  if (state.activeModules.has(moduleId)) {
+    state.activeModules.delete(moduleId);
+    closeOptionsPanel(moduleId);
+  } else {
+    state.activeModules.add(moduleId);
+    openOptionsPanel(moduleId);
+  }
+  updateModuleCardUI();
+}
+
+function updateModuleCardUI() {
+  document.querySelectorAll(".module-card").forEach(function(card) {
+    const mid = card.dataset.module;
+    card.classList.toggle("active", state.activeModules.has(mid));
+  });
+}
+
+// ============================================================
+// OPTIONS PANEL
+// ============================================================
+function openOptionsPanel(moduleId) {
+  closeAllPanels();
+  const m = MODULE_DATA[moduleId];
+  const panel = document.createElement("div");
+  panel.className = "options-panel open";
+  panel.id = "panel-" + moduleId;
+  panel.innerHTML = '<div class="panel-inner">' + renderOptionsContent(m) + '</div>';
+  document.getElementById("panelsContainer").appendChild(panel);
+}
+
+function closeOptionsPanel(moduleId) {
+  var el = document.getElementById("panel-" + moduleId);
+  if (el) el.remove();
+}
+
+function closeAllPanels() {
+  document.getElementById("panelsContainer").innerHTML = "";
+}
+
+function renderOptionsContent(mod) {
+  var cardsHtml = "";
+  mod.options.forEach(function(opt) {
+    var isSelected = (state.selectedOptions.get(mod.id) || new Set()).has(opt.id);
+    var thumbHtml = opt.thumb
+      ? '<img src="' + opt.thumb + '" alt="" />'
+      : '<div class="thumb-placeholder" style="background:' + opt.thumbGradient + '"><span>🖼</span></div>';
+    cardsHtml += `
+    <div class="style-card ${isSelected ? 'selected' : ''}" data-mod="${mod.id}" data-opt="${opt.id}" style="--sc:${opt.sc}" onclick="toggleOption('${mod.id}','${opt.id}', event)">
+      <div class="card-thumb">${thumbHtml}</div>
+      <div class="card-check">✓</div>
+      <div class="card-info-btn" onclick="showDetail('${mod.id}','${opt.id}', event)">ℹ</div>
+      <div class="card-body">
+        <h5>${opt.label.split("/")[0].trim()}</h5>
+        <p>${opt.label.split("/")[1] ? opt.label.split("/")[1].trim() : ""}</p>
+      </div>
+    </div>`;
+  });
+  return `
+    <div class="panel-header">
+      <h4><span style="font-size:22px;margin-right:8px">${mod.icon}</span>${mod.labelCN} <span style="font-weight:400;color:var(--text-muted);font-size:15px">— ${mod.options.length} 种风格</span></h4>
+      <button class="close-btn" onclick="closePanelByBtn('${mod.id}')">&times;</button>
+    </div>
+    <div class="style-grid">${cardsHtml}</div>`;
+}
+
+function closePanelByBtn(moduleId) {
+  state.activeModules.delete(moduleId);
+  closeOptionsPanel(moduleId);
+  updateModuleCardUI();
+}
+
+// ============================================================
+// OPTION TOGGLE
+// ============================================================
+function toggleOption(modId, optId, event) {
+  if (event) event.stopPropagation();
+  if (!state.selectedOptions.has(modId)) {
+    state.selectedOptions.set(modId, new Set());
+  }
+  var set = state.selectedOptions.get(modId);
+  if (set.has(optId)) {
+    set.delete(optId);
+  } else {
+    set.add(optId);
+  }
+  updateOptionCardUI(modId, optId);
+  updateTagsBar();
+  generateOutput();
+}
+
+function updateOptionCardUI(modId, optId) {
+  var card = document.querySelector('.style-card[data-mod="' + modId + '"][data-opt="' + optId + '"]');
+  if (card) {
+    var sel = (state.selectedOptions.get(modId) || new Set()).has(optId);
+    card.classList.toggle("selected", sel);
+  }
+}
+
+function removeTag(modId, optId) {
+  if (state.selectedOptions.has(modId)) {
+    state.selectedOptions.get(modId).delete(optId);
+    updateOptionCardUI(modId, optId);
+    updateTagsBar();
+    generateOutput();
+  }
+}
+
+// ============================================================
+// TAGS BAR
+// ============================================================
+function updateTagsBar() {
+  var bar = document.getElementById("tagsBar");
+  var tags = [];
+  state.selectedOptions.forEach(function(optSet, modId) {
+    var mod = MODULE_DATA[modId];
+    optSet.forEach(function(optId) {
+      var opt = mod.options.find(function(o) { return o.id === optId; });
+      if (opt) {
+        var name = opt.label.split("/")[0].trim();
+        var tgBg = "rgba(" + hexToRgb(opt.sc) + ",0.12)";
+        var tgBorder = "rgba(" + hexToRgb(opt.sc) + ",0.25)";
+        tags.push('<div class="tag" style="--tg-bg:' + tgBg + ';--tg-border:' + tgBorder + ';--tg-color:' + opt.sc + '">'
+          + name + '<span class="tag-remove" onclick="removeTag(\'' + modId + "','" + optId + "')\">×</span></div>");
+      }
+    });
+  });
+  bar.innerHTML = tags.join("");
+}
+
+function hexToRgb(hex) {
+  var r = parseInt(hex.slice(1, 3), 16);
+  var g = parseInt(hex.slice(3, 5), 16);
+  var b = parseInt(hex.slice(5, 7), 16);
+  return r + "," + g + "," + b;
+}
+
+// ============================================================
+// PROMPT GENERATION
+// ============================================================
+function generateOutput() {
+  var allKeywords = [];
+  state.selectedOptions.forEach(function(optSet, modId) {
+    var mod = MODULE_DATA[modId];
+    optSet.forEach(function(optId) {
+      var opt = mod.options.find(function(o) { return o.id === optId; });
+      if (opt && opt.en) {
+        allKeywords = allKeywords.concat(opt.en);
+      }
+    });
+  });
+
+  // Deduplicate
+  var seen = {};
+  var unique = [];
+  allKeywords.forEach(function(k) {
+    if (!seen[k]) { seen[k] = true; unique.push(k); }
+  });
+
+  // Add quality boosters
+  unique = unique.concat(QUALITY_BOOSTERS);
+
+  var prompt = unique.join(", ");
+  document.getElementById("promptEditor").value = prompt;
+  updateCharCount();
+
+  // Show/hide output section
+  var section = document.getElementById("outputSection");
+  section.style.display = unique.length > 0 ? "block" : "none";
+}
+
+function updateCharCount() {
+  var len = document.getElementById("promptEditor").value.length;
+  document.getElementById("charCount").textContent = len + " 字符";
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function copyPrompt() {
+  var text = document.getElementById("promptEditor").value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(function() {
+    showToast("已复制到剪贴板！");
+  });
+}
+
+function regenerate() {
+  generateOutput();
+  showToast("提示词已重新生成！");
+}
+
+function clearAll() {
+  state.selectedOptions.clear();
+  state.activeModules.clear();
+  state.referenceImages = [];
+  closeAllPanels();
+  updateModuleCardUI();
+  updateTagsBar();
+  document.getElementById("promptEditor").value = "";
+  document.getElementById("outputSection").style.display = "none";
+  document.getElementById("refPreviews").innerHTML = "";
+  updateCharCount();
+  showToast("已全部清空！");
+}
+
+function openMidjourney() {
+  var prompt = document.getElementById("promptEditor").value.trim();
+  if (!prompt) { showToast("请先生成提示词！"); return; }
+  var url = "https://www.midjourney.com/app/?prompt=" + encodeURIComponent(prompt);
+  window.open(url, "_blank");
+  showToast("正在打开 Midjourney...");
+}
+
+// ============================================================
+// REFERENCE IMAGES
+// ============================================================
+function handleRefUpload(e) {
+  var files = e.target.files;
+  var current = state.referenceImages.length;
+  var slots = 4 - current;
+  if (slots <= 0) { showToast("最多上传4张参考图"); return; }
+  var toAdd = Math.min(files.length, slots);
+  for (var i = 0; i < toAdd; i++) {
+    (function(file) {
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        state.referenceImages.push(ev.target.result);
+        renderRefPreviews();
+      };
+      reader.readAsDataURL(file);
+    })(files[i]);
+  }
+}
+
+function renderRefPreviews() {
+  var container = document.getElementById("refPreviews");
+  var html = "";
+  state.referenceImages.forEach(function(src, idx) {
+    html += '<div class="ref-preview"><img src="' + src + '" alt="ref ' + (idx+1) + '"/><div class="ref-del" onclick="removeRefImage(' + idx + ')">×</div></div>';
+  });
+  container.innerHTML = html;
+  document.getElementById("uploadSlot").style.display = state.referenceImages.length >= 4 ? "none" : "flex";
+  document.getElementById("refHint").textContent = "还可添加 " + (4 - state.referenceImages.length) + " 张";
+}
+
+function removeRefImage(idx) {
+  state.referenceImages.splice(idx, 1);
+  renderRefPreviews();
+}
+
+// ============================================================
+// DETAIL MODAL
+// ============================================================
+var currentModalOpt = null;
+
+function showDetail(modId, optId, event) {
+  if (event) event.stopPropagation();
+  var mod = MODULE_DATA[modId];
+  var opt = mod.options.find(function(o) { return o.id === optId; });
+  if (!opt) return;
+  currentModalOpt = { modId: modId, optId: optId };
+
+  // Hero
+  var heroHtml = opt.thumb
+    ? '<img src="' + opt.thumb + '" alt="" />'
+    : '<div class="hero-placeholder" style="background:' + opt.thumbGradient + '">🖼</div>';
+
+  // Tags
+  var tagsHtml = "";
+  if (opt.en) {
+    opt.en.forEach(function(kw) {
+      tagsHtml += '<span class="modal-tag">' + kw + '</span>';
+    });
+  }
+
+  // Gallery - use thumb as first image, then find related thumbs from other styles in same category
+  var galleryImages = [];
+  // Priority: use dedicated gallery array if available
+  if (opt.gallery && opt.gallery.length > 0) {
+    galleryImages = opt.gallery.slice(0, 3);
+  } else if (opt.thumb) {
+    // Fallback: use thumb + pick from other options
+    galleryImages.push(opt.thumb);
+    var others = mod.options.filter(function(o) { return o.id !== optId && o.thumb; });
+    for (var gi = 0; gi < Math.min(2, others.length); gi++) {
+      if (galleryImages.indexOf(others[gi].thumb) === -1) galleryImages.push(others[gi].thumb);
+    }
+  }
+  // Fill remaining slots
+  while (galleryImages.length < 3) galleryImages.push("");
+
+  var galHtml = "";
+  galleryImages.forEach(function(imgUrl) {
+    if (imgUrl) {
+      galHtml += '<div class="gallery-item" onclick="window.open(\'' + imgUrl + '\',\'_blank\')"><img src="' + imgUrl + '" alt="" /></div>';
+    } else {
+      galHtml += '<div class="gallery-item"><div class="gallery-placeholder">暂无图片</div></div>';
+    }
+  });
+
+  // Pinterest link
+  var pinQuery = encodeURIComponent(opt.label.split("/")[0].trim() + " poster design aesthetic");
+  var pinterestBar = '<a href="https://www.pinterest.com/search/pins/?q=' + pinQuery + '" target="_blank" rel="noopener" class="pinterest-link-bar">'
+    + '<div class="pinterest-link-icon">P</div>'
+    + '<span class="pinterest-link-text">在 Pinterest 上探索更多「' + opt.label.split("/")[0].trim() + '」风格灵感</span>'
+    + '<span class="pinterest-link-arrow">↗</span>'
+    + '</a>';
+
+  document.getElementById("modalHero").innerHTML = heroHtml;
+  document.getElementById("modalBody").innerHTML =
+    '<h2>' + opt.label.split("/")[0].trim() + '</h2>'
+    + '<p class="modal-subtitle">' + (opt.label.split("/")[1] ? opt.label.split("/")[1].trim() : "") + '</p>'
+    + '<div class="modal-desc">' + opt.desc + '</div>'
+    + (tagsHtml ? '<div><div class="modal-tags-label">Midjourney 关键词</div><div class="modal-tags">' + tagsHtml + '</div></div>' : '')
+    + pinterestBar
+    + '<div><div class="modal-gallery-title">示例图库 <span style="font-size:11px;font-weight:400;color:var(--text-muted)">（点击放大查看）</span></div><div class="modal-gallery">' + galHtml + '</div></div>';
+
+  // Select button state
+  var btn = document.getElementById("modalSelectBtn");
+  var isSelected = (state.selectedOptions.get(modId) || new Set()).has(optId);
+  btn.textContent = isSelected ? "✓ 取消选择此风格" : "✓ 选择此风格";
+  btn.onclick = function() {
+    toggleOption(modId, optId);
+    closeModal();
+  };
+
+  document.getElementById("modalOverlay").classList.add("visible");
+}
+
+function closeModal(event) {
+  if (event && event.target !== event.currentTarget) return;
+  document.getElementById("modalOverlay").classList.remove("visible");
+  currentModalOpt = null;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(function() { t.classList.remove("show"); }, 2500);
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+init();
+</script>
+
+</body>
+</html>

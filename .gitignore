@@ -1,0 +1,26 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# 临时脚本
+_*.ps1
+_*.py
+_*.js
+_test.html
+
+# 工作记忆
+.workbuddy/
+.codebuddy/
+
+# 日志
+*.log
+
+# 备份
+*.bak
+*.tmp
+~$*
